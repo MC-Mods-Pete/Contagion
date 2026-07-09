@@ -62,9 +62,7 @@ public class Contagion {
 	// common setup
 	private void commonSetup(final FMLCommonSetupEvent event) {
 		LOGGER.info("Initializing the {} Mod", MOD_NAME);
-		event.enqueueWork(() -> {
-			ContagionNetworkMessages.register();
-		});
+		event.enqueueWork(ContagionNetworkMessages::register);
 
 		PotionBrewing.addMix(Potions.AWKWARD, ContagionItems.GOLD_STREAKED_FLESH.get(), ContagionPotions.CURE_POTION.get());
 		PotionBrewing.addMix(ContagionPotions.CURE_POTION.get(), Items.REDSTONE, ContagionPotions.LONG_CURE_POTION.get());
