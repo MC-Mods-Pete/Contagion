@@ -10,6 +10,7 @@
 		"MobMixin",
  		"PlayerEntityMixin",
         "VillagerEntityMixin",
+        "VillagerHostilesSensorMixin",
  		"ZoglinEntityMixin",
  		"ZombieEntityMixin"
  	],
