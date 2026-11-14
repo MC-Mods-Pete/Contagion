@@ -1,11 +1,7 @@
 package net.petemc.contagion.event;
 
-import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Style;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.npc.Villager;
@@ -13,10 +9,9 @@ import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.petemc.contagion.Contagion;
-import net.petemc.contagion.casts.InfectedEntity;
 import net.petemc.contagion.config.MainConfig;
 import net.petemc.contagion.effect.ContagionEffects;
-import net.petemc.contagion.effect.ContagionInfectionEffect;
+import net.petemc.contagion.infection.InfectionHelper;
 import net.petemc.contagion.util.ModCompatibility;
 
 /**
@@ -60,10 +55,7 @@ public class AerosolTransmissionEvent {
                 entityId, tickCount, (tickCount + entityId) % TICK_INTERVAL);
         }
 
-        boolean flag = ModCompatibility.isMobHasMutantsAndZombiesZombieId(source);
-        boolean flag2 = ModCompatibility.isMobHasInfectiousZombieId(source);
-
-        if (!(source instanceof ServerPlayer || source instanceof Villager || source instanceof Zombie || flag || flag2)) {
+        if (!(source instanceof ServerPlayer || source instanceof Villager || source instanceof Zombie || ModCompatibility.isCompatZombie(source))) {
             return;
         }
 
@@ -181,37 +173,20 @@ public class AerosolTransmissionEvent {
         }
     }
 
-    /** Apply the Infection effect to a target Player -- mirrors ZombieEntityMixin's application logic. */
+    /** Apply the Infection effect to a target Player (immunity and aerosol protection are checked by the caller). */
     private static void applyInfectionToPlayer(ServerPlayer target, LivingEntity source) {
-        if (target.hasEffect(ContagionEffects.INFECTION.get())) return; // Already infected -- don't waste ticks re-applying the same effect
-
-        int duration = MainConfig.getInfectionDuration() * 20;
-        target.addEffect(new MobEffectInstance(ContagionEffects.INFECTION.get(), duration, 0));
-        debugLog("Added INFECTION effect (duration: {}) to player '{}'", duration, target.getName().getString());
-
-        ContagionInfectionEffect.resetValues(target);
-        target.sendSystemMessage(Component.translatable("effect.contagion.infected_msg").withStyle(Style.EMPTY.withColor(ChatFormatting.RED)));
-        if (target instanceof InfectedEntity infectedPlayer) {
-            infectedPlayer.contagion_setInitialInfectionDuration(duration);
+        if (InfectionHelper.infectPlayer(target)) {
+            debugLog("Added INFECTION effect (duration: {}) to player '{}'", MainConfig.getInfectionDuration() * 20, target.getName().getString());
         }
     }
 
-    /** Apply the Infection effect to a target Villager and update tracked infection state via InfectedEntity interface. */
+    /** Apply the Infection effect to a target Villager. */
     private static void applyInfectionToVillager(Villager target, LivingEntity source) {
-        int duration = MainConfig.getInfectionDuration() * 20;
-
-        if (!target.level.isClientSide()) {
-            target.addEffect(new MobEffectInstance(ContagionEffects.INFECTION.get(), duration, 0));
+        if (InfectionHelper.infectVillager(target)) {
             debugLog("Added INFECTION effect (duration: {}) to villager at pos={}/{}",
-                duration, 
-                String.format("%.2f", target.getX()), 
+                MainConfig.getInfectionDuration() * 20,
+                String.format("%.2f", target.getX()),
                 String.format("%.2f", target.getY()));
-        }
-
-        if (target instanceof InfectedEntity infectedVillager) {
-            infectedVillager.contagion_setInfection(true); // Mark villager as infected server-side.
-            infectedVillager.contagion_setInfectionTicks(duration); // Set tick-decrement timer for this villager.
-            infectedVillager.contagion_setInitialInfectionDuration(duration); // Record initial duration to check against it later on the server.
         }
     }
 

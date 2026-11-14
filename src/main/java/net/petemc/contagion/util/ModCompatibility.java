@@ -6,7 +6,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraftforge.fml.ModList;
 import net.petemc.contagion.Contagion;
 import net.petemc.contagion.config.MainConfig;
-import org.spongepowered.asm.mixin.Unique;
 
 public class ModCompatibility {
     public static void init() {
@@ -19,10 +18,14 @@ public class ModCompatibility {
         return ModList.get().isLoaded("undeadnights");
     }
 
+    /** True for zombie-like mobs of supported mods (if enabled in the config), they infect like zombies. */
+    public static boolean isCompatZombie(Entity entity) {
+        return isMobHasMutantsAndZombiesZombieId(entity) || isMobHasInfectiousZombieId(entity);
+    }
+
     /**
-     * Check if the entity's mob ID contains both "infectious" and "zombie".
+     * Check if the entity is one of the zombies of Mutants and Zombies (namespace "mutantszombies").
      */
-    @Unique
     public static boolean isMobHasMutantsAndZombiesZombieId(Entity entity) {
         if (!MainConfig.isMutantsZombiesModCompat()) return false;
         ResourceLocation mobId = ForgeRegistries.ENTITY_TYPES.getKey(entity.getType());
@@ -36,7 +39,6 @@ public class ModCompatibility {
     /**
      * Check if the entity's mob ID contains both "infectious" and "zombie".
      */
-    @Unique
     public static boolean isMobHasInfectiousZombieId(Entity entity) {
         if (!MainConfig.isInfectiousModCompat()) return false;
         ResourceLocation mobId = ForgeRegistries.ENTITY_TYPES.getKey(entity.getType());

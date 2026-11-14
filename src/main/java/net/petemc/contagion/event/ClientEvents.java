@@ -10,6 +10,7 @@ import net.minecraftforge.fml.common.Mod;
 import net.petemc.contagion.Contagion;
 import net.petemc.contagion.client.ProtectionHudOverlay;
 import net.petemc.contagion.effect.ContagionEffects;
+import net.petemc.contagion.infection.InfectionHelper;
 import org.jetbrains.annotations.NotNull;
 
 public class ClientEvents {
@@ -28,22 +29,13 @@ public class ClientEvents {
         }
 
         private static int getEffectiveInfectProtection(@NotNull Player clientPlayerEntity) {
-            int effectInfectProtection;
-            if (ProtectionHudOverlay.receivedBaseInfectionChance > 100) {
-                effectInfectProtection = 0;
-            } else {
-                effectInfectProtection = 100 - ProtectionHudOverlay.receivedBaseInfectionChance;
-            }
-            if (ProtectionHudOverlay.receivedArmorLowersInfectionChance) {
-                effectInfectProtection = effectInfectProtection + (clientPlayerEntity.getArmorValue() * 3);
-            }
-            if (effectInfectProtection > (100 - ProtectionHudOverlay.receivedMinimumInfectionChance)) {
-                effectInfectProtection = 100 - ProtectionHudOverlay.receivedMinimumInfectionChance;
-            }
             if (clientPlayerEntity.hasEffect(ContagionEffects.IMMUNITY.get())) {
-                effectInfectProtection = 100;
+                return 100;
             }
-            return effectInfectProtection;
+            return InfectionHelper.protection(ProtectionHudOverlay.receivedBaseInfectionChance,
+                    ProtectionHudOverlay.receivedMinimumInfectionChance,
+                    ProtectionHudOverlay.receivedArmorLowersInfectionChance,
+                    clientPlayerEntity.getArmorValue());
         }
     }
 
