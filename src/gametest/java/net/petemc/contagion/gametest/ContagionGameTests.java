@@ -32,6 +32,7 @@ import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionUtils;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.GameType;
@@ -471,6 +472,28 @@ public class ContagionGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = TEMPLATE, batch = CORE)
+    public static void curePotionDurationFollowsConfig(GameTestHelper helper) {
+        ServerPlayer player = survivalPlayer(helper, 2.5, 2.5);
+        int configured = MainConfig.getImmunityDuration();
+        try {
+            // first longer, then shorter: a config reload with a smaller value must shorten the potions too
+            ContagionPotions.setImmunityDuration(configured + 100);
+            ContagionPotions.setImmunityDuration(30);
+            check(drinkAndGetImmunity(helper, player, ContagionPotions.CURE_POTION.get()) == 30 * 20, "cure potion does not last 30 s");
+            player.removeEffect(ContagionEffects.IMMUNITY.get());
+            check(drinkAndGetImmunity(helper, player, ContagionPotions.LONG_CURE_POTION.get()) == 30 * 20 * 3, "long cure potion does not last 90 s");
+        } finally {
+            ContagionPotions.setImmunityDuration(configured);
+        }
+        finish(helper, player);
+    }
+
+    private static int drinkAndGetImmunity(GameTestHelper helper, ServerPlayer player, Potion potion) {
+        PotionUtils.setPotion(new ItemStack(Items.POTION), potion).finishUsingItem(helper.getLevel(), player);
+        MobEffectInstance immunity = player.getEffect(ContagionEffects.IMMUNITY.get());
+        return immunity == null ? -1 : immunity.getDuration();
+    }
 
     @GameTest(template = TEMPLATE, batch = CORE)
     public static void immunityCuresInfection(GameTestHelper helper) {
