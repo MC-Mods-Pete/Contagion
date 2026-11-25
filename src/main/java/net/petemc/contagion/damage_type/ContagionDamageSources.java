@@ -8,7 +8,7 @@ public class ContagionDamageSources {
      * The Identifier in use here points to the JSON file infection.json.
      */
 
-    public static final DamageSource INFECTION = (new DamageSource("infection").bypassArmor());
+    public static final DamageSource INFECTION = (new DamageSource("infection").bypassArmor().bypassMagic());
 
     public static void registerDamageTypes() {
         new ContagionDamageSources();

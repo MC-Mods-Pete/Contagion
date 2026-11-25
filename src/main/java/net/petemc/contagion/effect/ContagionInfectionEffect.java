@@ -14,7 +14,6 @@ import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.monster.ZombieVillager;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraftforge.event.ForgeEventFactory;
 import net.petemc.contagion.casts.InfectedEntity;
 import net.petemc.contagion.config.MainConfig;
@@ -133,29 +132,18 @@ public class ContagionInfectionEffect extends MobEffect {
                     }
 
                     if (!villagerConverting) {
-                        // Normal death path for non-Villagers (e.g. players etc) -- keep totem logic intact.
-                        if (MainConfig.isTotemPreventsDyingFromInfection()) {
-                            if (!(pLivingEntity.getMainHandItem().is(Items.TOTEM_OF_UNDYING) || pLivingEntity.getOffhandItem().is(Items.TOTEM_OF_UNDYING))) {
-                                infectedEntity.contagion_setPlayerDiedFromInfection(true);
-                                removeInfectionEffects(pLivingEntity, infectedEntity);
-                            }
-                            pLivingEntity.setHealth(1.0f);
-                            pLivingEntity.hurt(ContagionDamageSources.INFECTION, 1000.0f);
-                        } else {
-                            infectedEntity.contagion_setPlayerDiedFromInfection(true);
-                            removeInfectionEffects(pLivingEntity, infectedEntity);
-                            pLivingEntity.kill();
-                        }
+                        // Set before the hit: mods like Zombified Player read the flag in LivingDeathEvent.
+                        // A totem that saves the entity clears it again (ModEvents.onTotemUsed), with
+                        // totemPreventsDyingFromInfection off the totem is not used at all.
+                        infectedEntity.contagion_setPlayerDiedFromInfection(true);
+                        removeInfectionEffects(pLivingEntity, infectedEntity);
+                        pLivingEntity.setHealth(1.0f);
+                        pLivingEntity.hurt(ContagionDamageSources.INFECTION, 1000.0f);
+                    } else if (pLivingEntity instanceof Villager originalVillager) {
+                        removeInfectionEffects(pLivingEntity, infectedEntity);
+                        convertToZombieVillager(originalVillager);
                     }
 
-                    if (villagerConverting && !infectedEntity.contagion_playerDiedFromInfection()) {
-                        if (pLivingEntity instanceof Villager originalVillager) {
-                            removeInfectionEffects(pLivingEntity, infectedEntity);
-                            convertToZombieVillager(originalVillager);
-                        }
-                    }
-
-                    infectedEntity.contagion_setPlayerDiedFromInfection(true);
                     infectedEntity.contagion_setInfection(false);
                     removeInfectionEffects(pLivingEntity, infectedEntity);
                 }
