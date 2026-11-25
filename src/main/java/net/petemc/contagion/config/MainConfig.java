@@ -121,7 +121,7 @@ public class MainConfig
             .define("enableAirborneInfection", false);
 
     private static final ModConfigSpec.BooleanValue ALLOW_AIRBORNE_INFECTION_FOR_VILLAGERS = BUILDER_SERVER
-            .comment("If true, Villages are also able to transmit and receive the infection via airborne (aerosol) transmission")
+            .comment("If true, Villagers can also spread and catch the infection via airborne (aerosol) transmission")
             .define("allowAirborneInfectionForVillagers", false);
 
     private static final ModConfigSpec.BooleanValue VILLAGER_FLEE_FROM_INFECTIOUS_ENTITIES = BUILDER_SERVER
