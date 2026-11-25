@@ -11,7 +11,6 @@ public class ProtectionHudOverlay {
     private static final ResourceLocation texture = new ResourceLocation("contagion", "textures/hud/contagion_armor16.png");
 
     public static int infectionProtection = -1;
-    public static int cachedInfectionProtection = -1;
 
     public static int receivedBaseInfectionChance = -1;
     public static int receivedMinimumInfectionChance = -1;
@@ -20,7 +19,6 @@ public class ProtectionHudOverlay {
     /** Forget the values of the last server: on a server without Contagion the HUD stays hidden. */
     public static void reset() {
         infectionProtection = -1;
-        cachedInfectionProtection = -1;
         receivedBaseInfectionChance = -1;
         receivedMinimumInfectionChance = -1;
         receivedArmorLowersInfectionChance = false;
@@ -38,8 +36,7 @@ public class ProtectionHudOverlay {
             color = 0xff5555;
         }
 
-        if ((MainConfig.isDisplayCurrentInfectionProtection()) && (receivedBaseInfectionChance != -1)) {
-            assert mc.gameMode != null;
+        if ((MainConfig.isDisplayCurrentInfectionProtection()) && (receivedBaseInfectionChance != -1) && (mc.gameMode != null)) {
             if (mc.gameMode.hasExperience() || mc.gameMode.hasInfiniteItems()) {
                 RenderSystem.setShader(GameRenderer::getPositionTexShader);
                 RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
