@@ -17,6 +17,9 @@ import net.minecraft.server.Services;
 import net.minecraft.server.players.GameProfileCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.game.ClientboundCustomPayloadPacket;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.InteractionHand;
@@ -35,12 +38,17 @@ import net.minecraft.world.item.alchemy.PotionUtils;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.common.brewing.BrewingRecipeRegistry;
 import net.minecraftforge.event.ForgeEventFactory;
+import net.minecraftforge.fml.config.ConfigTracker;
+import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.fml.event.config.ModConfigEvent;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import net.petemc.contagion.Contagion;
 import net.petemc.contagion.casts.InfectedEntity;
+import net.petemc.contagion.config.MainConfig;
 import net.petemc.contagion.damage_type.ContagionDamageSources;
 import net.petemc.contagion.effect.ContagionEffects;
 import net.petemc.contagion.infection.InfectionHelper;
@@ -48,9 +56,12 @@ import net.petemc.contagion.item.ContagionItems;
 import net.petemc.contagion.potion.ContagionPotions;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.Map;
 import java.io.File;
 import java.io.IOException;
 import java.util.UUID;
+import java.util.WeakHashMap;
 
 /**
  * Headless tests for the core mechanics (run with {@code mcgradle runGameTestServer}).
@@ -70,6 +81,9 @@ public class ContagionGameTests {
     private static final String AIRBORNE = "contagion_airborne";
     private static final String AIRBORNE_VILLAGERS = "contagion_airborne_villagers";
     private static final String NO_TOTEM = "contagion_no_totem";
+    private static final String HUD_SYNC = "contagion_hud_sync";
+    /** Network channel of each test player, to look at the packets the server sends. */
+    private static final Map<ServerPlayer, EmbeddedChannel> CHANNELS = new WeakHashMap<>();
 
     // ---------------------------------------------------------------- batch setup
 
@@ -152,6 +166,17 @@ public class ContagionGameTests {
         TestConfig.restore();
     }
 
+    /** Own batch: the simulated config reload reads all values from the config file again. */
+    @BeforeBatch(batch = HUD_SYNC)
+    public static void beforeHudSync(ServerLevel level) {
+        commonSetup(level);
+    }
+
+    @AfterBatch(batch = HUD_SYNC)
+    public static void afterHudSync(ServerLevel level) {
+        TestConfig.restore();
+    }
+
     // ---------------------------------------------------------------- helpers
 
     /**
@@ -168,7 +193,8 @@ public class ContagionGameTests {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), "test-player"), null);
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection); // fires channelActive, which sets the connection's channel
+        EmbeddedChannel channel = new EmbeddedChannel(connection); // fires channelActive, which sets the connection's channel
+        CHANNELS.put(player, channel);
         ensureProfileCache(level.getServer());
         level.getServer().getPlayerList().placeNewPlayer(connection, player);
         player.setGameMode(gameType);
@@ -271,6 +297,60 @@ public class ContagionGameTests {
             check(!player.hasEffect(ContagionEffects.INFECTION.get()), "immune player got infected");
             finish(helper, player);
         });
+    }
+
+    // ---------------------------------------------------------------- HUD
+
+    @GameTest(template = TEMPLATE, batch = CORE)
+    public static void hudOffsetMayBeNegative(GameTestHelper helper) {
+        for (String key : new String[]{"deltaX", "deltaY"}) {
+            ForgeConfigSpec.ValueSpec spec = MainConfig.SPEC_CLIENT.getSpec().get(key);
+            check(spec.test(-50), key + " does not accept negative values");
+            check(spec.test(50), key + " does not accept positive values");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, batch = HUD_SYNC)
+    public static void hudInfoIsResentAfterServerConfigReload(GameTestHelper helper) {
+        ServerPlayer player = survivalPlayer(helper, 2.5, 2.5);
+        EmbeddedChannel channel = CHANNELS.get(player);
+        helper.runAfterDelay(2, () -> {
+            check(hudPacket(channel) != null, "no HUD values sent on join");
+            ModConfig serverConfig = ConfigTracker.INSTANCE.configSets().get(ModConfig.Type.SERVER).stream()
+                    .filter(c -> c.getSpec() == MainConfig.SPEC_SERVER).findFirst().orElseThrow();
+            try {
+                Method onLoad = MainConfig.class.getDeclaredMethod("onLoad", ModConfigEvent.class);
+                onLoad.setAccessible(true);
+                onLoad.invoke(null, new ModConfigEvent.Reloading(serverConfig));
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        helper.runAfterDelay(4, () -> {
+            FriendlyByteBuf data = hudPacket(channel);
+            check(data != null, "HUD values not sent again after the server config was reloaded");
+            data.readUnsignedByte(); // message index of the channel
+            int base = data.readInt();
+            int min = data.readInt();
+            boolean armor = data.readBoolean();
+            check(base == MainConfig.getBaseInfectionChance() && min == MainConfig.getMinimumInfectionChance()
+                    && armor == MainConfig.isArmorLowersInfectionChance(), "wrong values sent: " + base + ", " + min + ", " + armor);
+            finish(helper, player);
+        });
+    }
+
+    /** Takes all packets the server sent to the player so far and returns the data of the last HUD packet. */
+    private static FriendlyByteBuf hudPacket(EmbeddedChannel channel) {
+        ResourceLocation id = new ResourceLocation(Contagion.MOD_ID, "messages");
+        FriendlyByteBuf last = null;
+        Object msg;
+        while ((msg = channel.readOutbound()) != null) {
+            if (msg instanceof ClientboundCustomPayloadPacket packet && packet.getIdentifier().equals(id)) {
+                last = new FriendlyByteBuf(packet.getData().copy());
+            }
+        }
+        return last;
     }
 
     // ---------------------------------------------------------------- course of the infection

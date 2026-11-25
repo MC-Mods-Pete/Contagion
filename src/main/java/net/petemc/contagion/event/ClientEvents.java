@@ -3,6 +3,7 @@ package net.petemc.contagion.event;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -26,6 +27,11 @@ public class ClientEvents {
                     ProtectionHudOverlay.cachedInfectionProtection = ProtectionHudOverlay.infectionProtection;
                 }
             }
+        }
+
+        @SubscribeEvent
+        public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+            ProtectionHudOverlay.reset();
         }
 
         private static int getEffectiveInfectProtection(@NotNull Player clientPlayerEntity) {
