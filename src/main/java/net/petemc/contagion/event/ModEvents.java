@@ -5,6 +5,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.living.LivingUseTotemEvent;
 import net.minecraftforge.event.entity.living.MobEffectEvent;
+import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -12,6 +13,7 @@ import net.petemc.contagion.Contagion;
 import net.petemc.contagion.casts.InfectedEntity;
 import net.petemc.contagion.config.MainConfig;
 import net.petemc.contagion.damage_type.ContagionDamageSources;
+import net.petemc.contagion.effect.ContagionEffects;
 import net.petemc.contagion.effect.ContagionInfectionEffect;
 import net.petemc.contagion.network.ContagionNetworkMessages;
 
@@ -33,6 +35,18 @@ public class ModEvents {
          * ContagionInfectionEffect.applyEffectTick runs correctly on the next /effect give
          * and picks up the new duration instead of continuing with the old MainConfig value.
          */
+        /**
+         * An entity that is already infected cannot get the infection effect again (e.g. by eating Contagious Flesh):
+         * vanilla would only make the shown effect longer while the infection timer keeps running.
+         */
+        @SubscribeEvent
+        public static void onInfectionApplicable(MobEffectEvent.Applicable event) {
+            if (event.getEffectInstance().getEffect() == ContagionEffects.INFECTION.get()
+                    && event.getEntity().hasEffect(ContagionEffects.INFECTION.get())) {
+                event.setResult(Event.Result.DENY);
+            }
+        }
+
         @SubscribeEvent
         public static void onInfectionEffectRemoved(MobEffectEvent.Remove event) {
             if (event.getEffect() instanceof ContagionInfectionEffect) {
