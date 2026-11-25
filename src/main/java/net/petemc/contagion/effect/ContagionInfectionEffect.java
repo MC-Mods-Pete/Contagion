@@ -1,5 +1,7 @@
 package net.petemc.contagion.effect;
 
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
@@ -7,12 +9,14 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.monster.ZombieVillager;
 import net.minecraft.world.entity.npc.Villager;
-import net.minecraft.world.entity.npc.VillagerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.common.EffectCure;
+import net.neoforged.neoforge.event.EventHooks;
 import net.petemc.contagion.casts.InfectedEntity;
 import net.petemc.contagion.config.MainConfig;
 import net.petemc.contagion.damage_type.ContagionDamageTypes;
@@ -146,14 +150,8 @@ public class ContagionInfectionEffect extends MobEffect {
 
                     if (villagerConverting && !infectedEntity.contagion_playerDiedFromInfection()) {
                         if (pLivingEntity instanceof Villager originalVillager) {
-                            VillagerData villagerData = originalVillager.getVillagerData();
-                            ZombieVillager zombie = new ZombieVillager(EntityType.ZOMBIE_VILLAGER, pLivingEntity.level());
-                            zombie.setPos(originalVillager.getX(), originalVillager.getY(), originalVillager.getZ());
-                            zombie.setAggressive(true);
-                            zombie.setVillagerData(villagerData);
-                            pLivingEntity.level().addFreshEntity(zombie);
                             removeInfectionEffects(pLivingEntity, infectedEntity);
-                            pLivingEntity.kill();
+                            convertToZombieVillager(originalVillager);
                         }
                     }
 
@@ -176,6 +174,34 @@ public class ContagionInfectionEffect extends MobEffect {
         if (!pLivingEntity.hasEffect(ContagionEffects.INFECTIOUS) && ticksRemaining <= infectiousThreshold) {
             // Apply for exactly the remaining ticks of the infection so both expire simultaneously
             pLivingEntity.addEffect(new MobEffectInstance(ContagionEffects.INFECTIOUS, (int)(ticksRemaining + 1), 0));
+        }
+    }
+
+    /**
+     * Turns the villager into a zombie villager the same way a zombie kill does in vanilla (Zombie.killedEntity):
+     * the zombie villager keeps profession, level, trades, trading xp, gossip, name and persistence, so a later
+     * cure brings the old trades back. If another mod forbids the conversion, the villager dies instead.
+     */
+    private static void convertToZombieVillager(Villager villager) {
+        if (!(villager.level() instanceof ServerLevel level)) return;
+        if (!EventHooks.canLivingConvert(villager, EntityType.ZOMBIE_VILLAGER, timer -> {})) {
+            villager.kill();
+            return;
+        }
+        ZombieVillager zombieVillager = villager.convertTo(EntityType.ZOMBIE_VILLAGER, false);
+        if (zombieVillager == null) {
+            villager.kill();
+            return;
+        }
+        zombieVillager.finalizeSpawn(level, level.getCurrentDifficultyAt(zombieVillager.blockPosition()),
+                MobSpawnType.CONVERSION, new Zombie.ZombieGroupData(false, true));
+        zombieVillager.setVillagerData(villager.getVillagerData());
+        zombieVillager.setGossips(villager.getGossips().store(NbtOps.INSTANCE));
+        zombieVillager.setTradeOffers(villager.getOffers().copy());
+        zombieVillager.setVillagerXp(villager.getVillagerXp());
+        EventHooks.onLivingConvert(villager, zombieVillager);
+        if (!villager.isSilent()) {
+            level.levelEvent(null, 1026, villager.blockPosition(), 0); // zombie infect sound
         }
     }
 
