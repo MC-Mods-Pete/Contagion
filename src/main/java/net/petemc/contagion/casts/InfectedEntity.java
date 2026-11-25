@@ -20,8 +20,4 @@ public interface InfectedEntity {
     public void contagion_setInitialInfectionDuration(long duration);
 
     public long contagion_getInitialInfectionDuration();
-
-    void contagion_setInfectious(boolean infectiousValue);
-
-    boolean contagion_isInfectious();
 }
