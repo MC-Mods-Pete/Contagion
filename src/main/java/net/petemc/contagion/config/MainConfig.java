@@ -6,6 +6,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.petemc.contagion.Contagion;
+import net.petemc.contagion.network.ContagionNetworkMessages;
 import net.petemc.contagion.effect.ContagionEffects;
 import net.petemc.contagion.potion.ContagionPotions;
 
@@ -179,12 +180,12 @@ public class MainConfig
             .define("displayCurrentInfectionProtection", true);
 
     private static final ModConfigSpec.IntValue DELTA_X = BUILDER_CLIENT
-            .comment("[Client] Move the displayed protection value in the HUD in X-direction")
-            .defineInRange("deltaX", 0, 0, Integer.MAX_VALUE);
+            .comment("[Client] Move the displayed protection value in the HUD in X-direction (negative values move it to the left)")
+            .defineInRange("deltaX", 0, Integer.MIN_VALUE, Integer.MAX_VALUE);
 
     private static final ModConfigSpec.IntValue DELTA_Y = BUILDER_CLIENT
-            .comment("[Client] Move the displayed protection value in the HUD in Y-direction")
-            .defineInRange("deltaY", 0, 0, Integer.MAX_VALUE);
+            .comment("[Client] Move the displayed protection value in the HUD in Y-direction (negative values move it up)")
+            .defineInRange("deltaY", 0, Integer.MIN_VALUE, Integer.MAX_VALUE);
 
     public static final ModConfigSpec SPEC_CLIENT = BUILDER_CLIENT.build();
 
@@ -263,6 +264,11 @@ public class MainConfig
             goldenAppleCuresInfection = GOLDEN_APPLE_CURES_INFECTION.get();
             enchantedGoldenAppleCuresInfection = ENCHANTED_GOLDEN_APPLE_CURES_INFECTION.get();
             enableDebugMessages = ENABLE_DEBUG_MESSAGES.get();
+
+            if (event instanceof ModConfigEvent.Reloading && event.getConfig().getSpec() == SPEC_SERVER) {
+                // the HUD of connected players shows the protection with the old values otherwise
+                ContagionNetworkMessages.sendHudInfoToAllPlayers();
+            }
         }
         if (SPEC_CLIENT.isLoaded()) {
             displayCurrentInfectionProtection = DISPLAY_CURRENT_INFECTION_PROTECTION.get();
