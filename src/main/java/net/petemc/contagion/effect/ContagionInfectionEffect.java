@@ -13,9 +13,8 @@ import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.monster.ZombieVillager;
 import net.minecraft.world.entity.npc.Villager;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.common.EffectCure;
+import net.neoforged.neoforge.common.EffectCures;
 import net.neoforged.neoforge.event.EventHooks;
 import net.petemc.contagion.casts.InfectedEntity;
 import net.petemc.contagion.config.MainConfig;
@@ -33,8 +32,11 @@ public class ContagionInfectionEffect extends MobEffect {
 
     @Override
     public void fillEffectCures(@NotNull Set<EffectCure> cures, @NotNull MobEffectInstance effectInstance) {
+        // A totem that saves the entity always ends the infection (like removeAllEffects in vanilla and Forge),
+        // milk only with milkCuresInfection.
+        cures.add(EffectCures.PROTECTED_BY_TOTEM);
         if (MainConfig.isMilkCuresInfection()) {
-            super.fillEffectCures(cures, effectInstance);
+            cures.add(EffectCures.MILK);
         }
     }
 
@@ -133,29 +135,18 @@ public class ContagionInfectionEffect extends MobEffect {
                     }
 
                     if (!villagerConverting) {
-                        // Normal death path for non-Villagers (e.g. players etc) -- keep totem logic intact.
-                        if (MainConfig.isTotemPreventsDyingFromInfection()) {
-                            if (!(pLivingEntity.getMainHandItem().is(Items.TOTEM_OF_UNDYING) || pLivingEntity.getOffhandItem().is(Items.TOTEM_OF_UNDYING))) {
-                                infectedEntity.contagion_setPlayerDiedFromInfection(true);
-                                removeInfectionEffects(pLivingEntity, infectedEntity);
-                            }
-                            pLivingEntity.setHealth(1.0f);
-                            pLivingEntity.hurt(ContagionDamageTypes.of(pLivingEntity.level(), ContagionDamageTypes.INFECTION), 1000.0f);
-                        } else {
-                            infectedEntity.contagion_setPlayerDiedFromInfection(true);
-                            removeInfectionEffects(pLivingEntity, infectedEntity);
-                            pLivingEntity.kill();
-                        }
+                        // Set before the hit: mods like Zombified Player read the flag in LivingDeathEvent.
+                        // A totem that saves the entity clears it again (ModEvents.onTotemUsed), with
+                        // totemPreventsDyingFromInfection off the totem is not used at all.
+                        infectedEntity.contagion_setPlayerDiedFromInfection(true);
+                        removeInfectionEffects(pLivingEntity, infectedEntity);
+                        pLivingEntity.setHealth(1.0f);
+                        pLivingEntity.hurt(ContagionDamageTypes.of(pLivingEntity.level(), ContagionDamageTypes.INFECTION), 1000.0f);
+                    } else if (pLivingEntity instanceof Villager originalVillager) {
+                        removeInfectionEffects(pLivingEntity, infectedEntity);
+                        convertToZombieVillager(originalVillager);
                     }
 
-                    if (villagerConverting && !infectedEntity.contagion_playerDiedFromInfection()) {
-                        if (pLivingEntity instanceof Villager originalVillager) {
-                            removeInfectionEffects(pLivingEntity, infectedEntity);
-                            convertToZombieVillager(originalVillager);
-                        }
-                    }
-
-                    infectedEntity.contagion_setPlayerDiedFromInfection(true);
                     infectedEntity.contagion_setInfection(false);
                     removeInfectionEffects(pLivingEntity, infectedEntity);
                 }
