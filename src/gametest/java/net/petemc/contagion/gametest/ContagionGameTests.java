@@ -31,8 +31,11 @@ import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionUtils;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.brewing.BrewingRecipeRegistry;
 import net.minecraftforge.event.ForgeEventFactory;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
@@ -41,6 +44,8 @@ import net.petemc.contagion.casts.InfectedEntity;
 import net.petemc.contagion.damage_type.ContagionDamageSources;
 import net.petemc.contagion.effect.ContagionEffects;
 import net.petemc.contagion.infection.InfectionHelper;
+import net.petemc.contagion.item.ContagionItems;
+import net.petemc.contagion.potion.ContagionPotions;
 
 import java.lang.reflect.Field;
 import java.io.File;
@@ -368,6 +373,17 @@ public class ContagionGameTests {
     }
 
     // ---------------------------------------------------------------- cures
+
+    @GameTest(template = TEMPLATE, batch = CORE)
+    public static void curePotionCanBeBrewed(GameTestHelper helper) {
+        ItemStack awkward = PotionUtils.setPotion(new ItemStack(Items.POTION), Potions.AWKWARD);
+        ItemStack cure = BrewingRecipeRegistry.getOutput(awkward, new ItemStack(ContagionItems.GOLD_STREAKED_FLESH.get()));
+        check(PotionUtils.getPotion(cure) == ContagionPotions.CURE_POTION.get(), "awkward potion + gold streaked flesh does not brew the cure potion");
+        ItemStack longCure = BrewingRecipeRegistry.getOutput(cure, new ItemStack(Items.REDSTONE));
+        check(PotionUtils.getPotion(longCure) == ContagionPotions.LONG_CURE_POTION.get(), "cure potion + redstone does not brew the long cure potion");
+        helper.succeed();
+    }
+
 
     @GameTest(template = TEMPLATE, batch = CORE)
     public static void immunityCuresInfection(GameTestHelper helper) {
