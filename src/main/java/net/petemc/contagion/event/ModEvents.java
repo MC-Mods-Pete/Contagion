@@ -14,7 +14,6 @@ import net.petemc.contagion.config.MainConfig;
 import net.petemc.contagion.damage_type.ContagionDamageTypes;
 import net.petemc.contagion.effect.ContagionInfectionEffect;
 import net.petemc.contagion.network.ContagionNetworkMessages;
-import net.petemc.contagion.network.packet.ProtectionHUDSyncS2CPacket;
 
 public class ModEvents {
     @Mod.EventBusSubscriber(modid = Contagion.MOD_ID)
@@ -23,7 +22,7 @@ public class ModEvents {
         public static void onPlayerJoinWorld(EntityJoinLevelEvent event) {
             if(!event.getLevel().isClientSide()) {
                 if(event.getEntity() instanceof ServerPlayer player) {
-                    ContagionNetworkMessages.sendToPlayer(new ProtectionHUDSyncS2CPacket(MainConfig.getBaseInfectionChance(), MainConfig.getMinimumInfectionChance(), MainConfig.isArmorLowersInfectionChance()), player);
+                    ContagionNetworkMessages.sendHudInfo(player);
                 }
             }
         }
