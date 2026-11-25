@@ -272,6 +272,33 @@ public class ContagionGameTests {
         });
     }
 
+    @GameTest(template = TEMPLATE, batch = CORE, timeoutTicks = 100)
+    public static void creativePlayerDoesNotDieFromInfection(GameTestHelper helper) {
+        infectionEndsWithoutDeath(helper, GameType.CREATIVE);
+    }
+
+    @GameTest(template = TEMPLATE, batch = NO_TOTEM, timeoutTicks = 100)
+    public static void creativePlayerDoesNotDieWithTotemOptionOff(GameTestHelper helper) {
+        infectionEndsWithoutDeath(helper, GameType.CREATIVE);
+    }
+
+    @GameTest(template = TEMPLATE, batch = CORE, timeoutTicks = 100)
+    public static void spectatorDoesNotDieFromInfection(GameTestHelper helper) {
+        infectionEndsWithoutDeath(helper, GameType.SPECTATOR);
+    }
+
+    private static void infectionEndsWithoutDeath(GameTestHelper helper, GameType gameType) {
+        ServerPlayer player = testPlayer(helper, 2.5, 2.5, gameType);
+        player.addEffect(new MobEffectInstance(ContagionEffects.INFECTION.get(), 40));
+        helper.runAtTickTime(60, () -> {
+            check(player.isAlive(), gameType + " player died from the infection");
+            check(player.getHealth() == player.getMaxHealth(), gameType + " player lost health: " + player.getHealth());
+            check(!player.hasEffect(ContagionEffects.INFECTION.get()), "infection did not end");
+            check(!infected(player).contagion_playerDiedFromInfection(), "died-from-infection flag set although the player survived");
+            finish(helper, player);
+        });
+    }
+
     @GameTest(template = TEMPLATE, batch = NO_TOTEM, timeoutTicks = 100)
     public static void totemDoesNotSaveWhenDisabled(GameTestHelper helper) {
         ServerPlayer player = survivalPlayer(helper, 2.5, 2.5);
