@@ -437,6 +437,36 @@ public class ContagionGameTests {
         });
     }
 
+    // ISSUE-003: an infected player only spreads the infection with a hit that actually lands
+    @GameTest(template = TEMPLATE, batch = OPTIONS)
+    public static void infectedPlayerDoesNotInfectWithPvpDisabled(GameTestHelper helper) {
+        ServerPlayer attacker = survivalPlayer(helper, 2.5, 2.5);
+        ServerPlayer target = survivalPlayer(helper, 3.5, 2.5);
+        attacker.addEffect(new MobEffectInstance(ContagionEffects.INFECTION, 400));
+        helper.runAfterDelay(2, () -> {
+            helper.getLevel().getServer().setPvpAllowed(false);
+            try {
+                attacker.attack(target);
+            } finally {
+                helper.getLevel().getServer().setPvpAllowed(true);
+            }
+            check(!target.hasEffect(ContagionEffects.INFECTION), "player infected although PvP is disabled");
+            finish(helper, attacker, target);
+        });
+    }
+
+    @GameTest(template = TEMPLATE, batch = OPTIONS)
+    public static void infectedPlayerDoesNotInfectCreativePlayer(GameTestHelper helper) {
+        ServerPlayer attacker = survivalPlayer(helper, 2.5, 2.5);
+        ServerPlayer target = testPlayer(helper, 3.5, 2.5, GameType.CREATIVE);
+        attacker.addEffect(new MobEffectInstance(ContagionEffects.INFECTION, 400));
+        helper.runAfterDelay(2, () -> {
+            attacker.attack(target);
+            check(!target.hasEffect(ContagionEffects.INFECTION), "creative player infected by an attack");
+            finish(helper, attacker, target);
+        });
+    }
+
     // ---------------------------------------------------------------- infection chance
 
     @GameTest(template = TEMPLATE, batch = CORE)
