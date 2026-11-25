@@ -11,9 +11,6 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
-import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.petemc.contagion.client.ProtectionHudOverlay;
 import net.petemc.contagion.config.MainConfig;
 import net.petemc.contagion.damage_type.ContagionDamageTypes;
@@ -38,11 +35,6 @@ public class Contagion {
 		// Register the commonSetup method for modloading
 		modEventBus.addListener(this::commonSetup);
 
-		// Register ourselves for server and other game events we are interested in.
-		// Note that this is necessary if and only if we want *this* class (ExampleMod) to respond directly to events.
-		// Do not add this line if there are no @SubscribeEvent-annotated functions in this class, like onServerStarting() below.
-		NeoForge.EVENT_BUS.register(this);
-
 		ContagionEffects.register(modEventBus);
 		ContagionItems.register(modEventBus);
 		ContagionCreativeModeTabs.register(modEventBus);
@@ -55,8 +47,6 @@ public class Contagion {
 
 		ModCompatibility.init();
 
-		// Register the item to a creative tab
-		modEventBus.addListener(this::addCreative);
 		// Register our mod's ModConfigSpec so that FML can create and load the config file for us
 		modContainer.registerConfig(ModConfig.Type.SERVER, MainConfig.SPEC_SERVER);
 		modContainer.registerConfig(ModConfig.Type.CLIENT, MainConfig.SPEC_CLIENT);
@@ -65,17 +55,6 @@ public class Contagion {
 	// common setup
 	private void commonSetup(final FMLCommonSetupEvent event) {
 		LOGGER.info("Initializing the {} Mod", MOD_NAME);
-	}
-
-	// Add the example block item to the building blocks tab
-	private void addCreative(BuildCreativeModeTabContentsEvent event) {
-
-	}
-
-	// You can use SubscribeEvent and let the Event Bus discover methods to call
-	@SubscribeEvent
-	public void onServerStarting(ServerStartingEvent event) {
-
 	}
 
 	// You can use EventBusSubscriber to automatically register all static methods in the class annotated with @SubscribeEvent

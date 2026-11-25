@@ -15,7 +15,6 @@ public class ProtectionHudOverlay implements LayeredDraw.Layer {
     private static final ResourceLocation texture = ResourceLocation.fromNamespaceAndPath(Contagion.MOD_ID, "textures/hud/contagion_armor16.png");
 
     public static int infectionProtection = -1;
-    public static int cachedInfectionProtection = -1;
 
     public static int receivedBaseInfectionChance = -1;
     public static int receivedMinimumInfectionChance = -1;
@@ -24,7 +23,6 @@ public class ProtectionHudOverlay implements LayeredDraw.Layer {
     /** Forget the values of the last server: on a server without Contagion the HUD stays hidden. */
     public static void reset() {
         infectionProtection = -1;
-        cachedInfectionProtection = -1;
         receivedBaseInfectionChance = -1;
         receivedMinimumInfectionChance = -1;
         receivedArmorLowersInfectionChance = false;
@@ -48,8 +46,7 @@ public class ProtectionHudOverlay implements LayeredDraw.Layer {
             color = 0xff5555;
         }
 
-        if ((MainConfig.isDisplayCurrentInfectionProtection()) && (receivedBaseInfectionChance != -1)) {
-            assert mc.gameMode != null;
+        if ((MainConfig.isDisplayCurrentInfectionProtection()) && (receivedBaseInfectionChance != -1) && (mc.gameMode != null)) {
             if (mc.gameMode.hasExperience() || mc.gameMode.hasInfiniteItems()) {
                 // Image
                 guiGraphics.blit(texture, (screenWidth / 2) - 170 + MainConfig.getDeltaX(), screenHeight - 19 + MainConfig.getDeltaY(), 0, 0, 16, 16, 16, 16);

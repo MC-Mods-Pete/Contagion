@@ -5,7 +5,6 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
-import net.petemc.contagion.casts.InfectedEntity;
 import org.jetbrains.annotations.NotNull;
 
 public class ContagionImmunityEffect extends MobEffect {
@@ -22,9 +21,6 @@ public class ContagionImmunityEffect extends MobEffect {
                     pLivingEntity.removeEffect(ContagionEffects.INFECTIOUS);
                     pLivingEntity.removeEffect(MobEffects.WEAKNESS);
                     pLivingEntity.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
-                    if (pLivingEntity instanceof InfectedEntity infectedPlayer) {
-                        infectedPlayer.contagion_setInfectious(false); // Revoke infectious flag on immunity cure.
-                    }
                 pLivingEntity.sendSystemMessage(Component.translatable("effect.contagion.cured_msg"));
             }
         }
