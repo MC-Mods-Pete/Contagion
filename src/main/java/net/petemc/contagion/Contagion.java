@@ -69,9 +69,12 @@ public class Contagion {
 	private void commonSetup(final FMLCommonSetupEvent event) {
 		LOGGER.info("Initializing the {} Mod", MOD_NAME);
 		event.enqueueWork(ContagionNetworkMessages::register);
-
-		PotionBrewing.addMix(Potions.AWKWARD, ContagionItems.GOLD_STREAKED_FLESH.get(), ContagionPotions.CURE_POTION.get());
-		PotionBrewing.addMix(ContagionPotions.CURE_POTION.get(), Items.REDSTONE, ContagionPotions.LONG_CURE_POTION.get());
+		// The vanilla mix list is a plain ArrayList and common setup runs in parallel with other mods:
+		// add the mixes on the main thread.
+		event.enqueueWork(() -> {
+			PotionBrewing.addMix(Potions.AWKWARD, ContagionItems.GOLD_STREAKED_FLESH.get(), ContagionPotions.CURE_POTION.get());
+			PotionBrewing.addMix(ContagionPotions.CURE_POTION.get(), Items.REDSTONE, ContagionPotions.LONG_CURE_POTION.get());
+		});
 	}
 
 	// Add the example block item to the building blocks tab
