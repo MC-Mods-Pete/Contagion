@@ -16,6 +16,7 @@ import net.petemc.contagion.casts.InfectedEntity;
 import net.petemc.contagion.config.MainConfig;
 import net.petemc.contagion.Contagion;
 import net.petemc.contagion.damage_type.ContagionDamageTypes;
+import net.petemc.contagion.effect.ContagionEffects;
 import net.petemc.contagion.effect.ContagionInfectionEffect;
 import net.petemc.contagion.item.ContagionItems;
 import net.petemc.contagion.network.ContagionNetworkMessages;
@@ -37,6 +38,18 @@ public class ModEvents {
         PotionBrewing.Builder builder = event.getBuilder();
         builder.addMix(Potions.AWKWARD, ContagionItems.GOLD_STREAKED_FLESH.get(), ContagionPotions.CURE_POTION);
         builder.addMix(ContagionPotions.CURE_POTION, Items.REDSTONE, ContagionPotions.LONG_CURE_POTION);
+    }
+
+    /**
+     * An entity that is already infected cannot get the infection effect again (e.g. by eating Contagious Flesh):
+     * vanilla would only make the shown effect longer while the infection timer keeps running.
+     */
+    @SubscribeEvent
+    public static void onInfectionApplicable(MobEffectEvent.Applicable event) {
+        if (event.getEffectInstance().is(ContagionEffects.INFECTION)
+                && event.getEntity().hasEffect(ContagionEffects.INFECTION)) {
+            event.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
+        }
     }
 
     /**
