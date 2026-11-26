@@ -1,6 +1,9 @@
 package net.petemc.contagion.config;
 
 import me.shedaniel.autoconfig.AutoConfig;
+import net.minecraft.world.InteractionResult;
+import net.petemc.contagion.item.ContagionConsumables;
+import net.petemc.contagion.potion.ContagionPotions;
 import me.shedaniel.autoconfig.ConfigData;
 import me.shedaniel.autoconfig.annotation.Config;
 import me.shedaniel.autoconfig.annotation.ConfigEntry;
@@ -52,6 +55,12 @@ public class MainConfig implements ConfigData
     public static void init() {
         AutoConfig.register(MainConfig.class, JanksonConfigSerializer::new);
         INSTANCE = AutoConfig.getConfigHolder(MainConfig.class).getConfig();
+        // durations that are stored in registered potions and food: apply a change in Mod Menu right away
+        AutoConfig.getConfigHolder(MainConfig.class).registerSaveListener((holder, config) -> {
+            ContagionPotions.setImmunityDuration(config.immunityDuration);
+            ContagionConsumables.setInfectionDuration(config.infectionDuration);
+            return InteractionResult.PASS;
+        });
         if (INSTANCE.infectionDuration < 0) {
             Contagion.LOGGER.warn("Value for infectionDuration is smaller than 0, using default.");
             INSTANCE.infectionDuration = 600;

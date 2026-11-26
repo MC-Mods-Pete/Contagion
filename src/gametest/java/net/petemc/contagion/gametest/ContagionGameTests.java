@@ -1,6 +1,8 @@
 package net.petemc.contagion.gametest;
 
 import com.mojang.authlib.GameProfile;
+import me.shedaniel.autoconfig.AutoConfig;
+import me.shedaniel.autoconfig.ConfigHolder;
 import me.shedaniel.autoconfig.annotation.ConfigEntry;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
@@ -8,6 +10,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
@@ -34,6 +37,7 @@ import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.GameType;
@@ -75,6 +79,7 @@ public class ContagionGameTests {
     private static final String AIRBORNE_VILLAGERS = "contagion_airborne_villagers";
     private static final String NO_TOTEM = "contagion_no_totem";
     private static final String HUD_SYNC = "contagion_hud_sync";
+    private static final String CONFIG_SAVE = "contagion_config_save";
     /** Network channel of each test player, to look at the packets the server sends. */
     private static final Map<ServerPlayer, EmbeddedChannel> CHANNELS = new WeakHashMap<>();
 
@@ -167,6 +172,17 @@ public class ContagionGameTests {
 
     @BatchTeardown(HUD_SYNC)
     public static void afterHudSync(ServerLevel level) {
+        TestConfig.restore();
+    }
+
+    /** Own batch: saves the config file, the durations of potions and food are global. */
+    @BatchSetup(CONFIG_SAVE)
+    public static void beforeConfigSave(ServerLevel level) {
+        commonSetup(level);
+    }
+
+    @BatchTeardown(CONFIG_SAVE)
+    public static void afterConfigSave(ServerLevel level) {
         TestConfig.restore();
     }
 
@@ -481,6 +497,49 @@ public class ContagionGameTests {
 
     private static PotionContents potionOf(ItemStack stack) {
         return stack.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY);
+    }
+
+    @GameTest(environment = ENV + CORE, structure = STRUCTURE, maxTicks = 100)
+    public void curePotionDurationFollowsConfig(GameTestHelper helper) {
+        ServerPlayer player = survivalPlayer(helper, 2.5, 2.5);
+        int configured = MainConfig.getImmunityDuration();
+        try {
+            // first longer, then shorter: a config reload with a smaller value must shorten the potions too
+            ContagionPotions.setImmunityDuration(configured + 100);
+            ContagionPotions.setImmunityDuration(30);
+            check(drinkAndGetImmunity(helper, player, ContagionPotions.CURE_POTION) == 30 * 20, "cure potion does not last 30 s");
+            player.removeEffect(ContagionEffects.IMMUNITY);
+            check(drinkAndGetImmunity(helper, player, ContagionPotions.LONG_CURE_POTION) == 30 * 20 * 3, "long cure potion does not last 90 s");
+        } finally {
+            ContagionPotions.setImmunityDuration(configured);
+        }
+        finish(helper, player);
+    }
+
+    /** Fabric: a change in Mod Menu (config saved) applies to cure potions and contagious flesh right away. */
+    @GameTest(environment = ENV + CONFIG_SAVE, structure = STRUCTURE, maxTicks = 100)
+    public void configSaveUpdatesDurations(GameTestHelper helper) {
+        ServerPlayer player = survivalPlayer(helper, 2.5, 2.5);
+        ConfigHolder<MainConfig> holder = AutoConfig.getConfigHolder(MainConfig.class);
+        TestConfig.set("immunityDuration", 30);
+        TestConfig.set("infectionDuration", 50);
+        holder.save();
+        try {
+            check(drinkAndGetImmunity(helper, player, ContagionPotions.CURE_POTION) == 30 * 20, "cure potion does not follow the saved config");
+            eat(helper, player, ContagionItems.CONTAGIOUS_FLESH);
+            MobEffectInstance infection = player.getEffect(ContagionEffects.INFECTION);
+            check(infection != null && infection.getDuration() == 50 * 20, "contagious flesh does not follow the saved config: " + infection);
+        } finally {
+            TestConfig.restore();
+            holder.save();
+        }
+        finish(helper, player);
+    }
+
+    private static int drinkAndGetImmunity(GameTestHelper helper, ServerPlayer player, Holder<Potion> potion) {
+        PotionContents.createItemStack(Items.POTION, potion).finishUsingItem(helper.getLevel(), player);
+        MobEffectInstance immunity = player.getEffect(ContagionEffects.IMMUNITY);
+        return immunity == null ? -1 : immunity.getDuration();
     }
 
     @GameTest(environment = ENV + CORE, structure = STRUCTURE, maxTicks = 100)
