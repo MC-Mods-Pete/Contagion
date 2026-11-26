@@ -10,6 +10,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
@@ -34,16 +35,26 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.config.ModConfigs;
+import net.neoforged.fml.event.config.ModConfigEvent;
+import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.petemc.contagion.Contagion;
 import net.petemc.contagion.casts.InfectedEntity;
+import net.petemc.contagion.config.MainConfig;
 import net.petemc.contagion.damage_type.ContagionDamageTypes;
 import net.petemc.contagion.effect.ContagionEffects;
 import net.petemc.contagion.infection.InfectionHelper;
 import net.petemc.contagion.item.ContagionItems;
+import net.petemc.contagion.network.ProtectionHUDInfoNetworkPayload;
 import net.petemc.contagion.potion.ContagionPotions;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.UUID;
 
 /**
@@ -61,6 +72,9 @@ public class ContagionGameTests {
     private static final String AIRBORNE = "contagion_airborne";
     private static final String AIRBORNE_VILLAGERS = "contagion_airborne_villagers";
     private static final String NO_TOTEM = "contagion_no_totem";
+    private static final String HUD_SYNC = "contagion_hud_sync";
+    /** Network channel of each test player, to look at the packets the server sends. */
+    private static final Map<ServerPlayer, EmbeddedChannel> CHANNELS = new WeakHashMap<>();
 
     // ---------------------------------------------------------------- batch setup
 
@@ -143,6 +157,17 @@ public class ContagionGameTests {
         TestConfig.restore();
     }
 
+    /** Own batch: the simulated config reload reads all values from the config file again. */
+    @BatchSetup(HUD_SYNC)
+    public static void beforeHudSync(ServerLevel level) {
+        commonSetup(level);
+    }
+
+    @BatchTeardown(HUD_SYNC)
+    public static void afterHudSync(ServerLevel level) {
+        TestConfig.restore();
+    }
+
     // ---------------------------------------------------------------- helpers
 
     /**
@@ -159,7 +184,8 @@ public class ContagionGameTests {
         CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "test-player"), false);
         ServerPlayer player = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation()) {}; // subclass: NeoForge config sync skips test players
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection); // fires channelActive, which sets the connection's channel
+        EmbeddedChannel channel = new EmbeddedChannel(connection); // fires channelActive, which sets the connection's channel
+        CHANNELS.put(player, channel);
         NetworkRegistry.configureMockConnection(connection); // act like a NeoForge client with all our payloads
         level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
         player.setGameMode(gameType); // the GameTest level is creative, new players would be too
@@ -336,6 +362,55 @@ public class ContagionGameTests {
             check(zombie.getVillagerData().profession().is(VillagerProfession.FARMER), "profession not kept");
             zombie.discard();
         });
+    }
+
+    // ---------------------------------------------------------------- HUD
+
+    @ContagionGameTest(batch = CORE)
+    public static void hudOffsetMayBeNegative(GameTestHelper helper) {
+        for (String key : new String[]{"deltaX", "deltaY"}) {
+            ModConfigSpec.ValueSpec spec = MainConfig.SPEC_CLIENT.getSpec().get(key);
+            check(spec.test(-50), key + " does not accept negative values");
+            check(spec.test(50), key + " does not accept positive values");
+        }
+        helper.succeed();
+    }
+
+    @ContagionGameTest(batch = HUD_SYNC)
+    public static void hudInfoIsResentAfterServerConfigReload(GameTestHelper helper) {
+        ServerPlayer player = survivalPlayer(helper, 2.5, 2.5);
+        EmbeddedChannel channel = CHANNELS.get(player);
+        helper.runAfterDelay(2, () -> {
+            check(hudPacket(channel) != null, "no HUD values sent on join");
+            try {
+                ModConfig serverConfig = ModConfigs.getModConfigs(Contagion.MOD_ID).stream()
+                        .filter(c -> c.getSpec() == MainConfig.SPEC_SERVER).findFirst().orElseThrow();
+                Method onLoad = MainConfig.class.getDeclaredMethod("onLoad", ModConfigEvent.class);
+                onLoad.setAccessible(true);
+                onLoad.invoke(null, new ModConfigEvent.Reloading(serverConfig));
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        helper.runAfterDelay(4, () -> {
+            ProtectionHUDInfoNetworkPayload data = hudPacket(channel);
+            check(data != null, "HUD values not sent again after the server config was reloaded");
+            check(data.baseInfectionChance() == MainConfig.getBaseInfectionChance() && data.minimumInfectionChance() == MainConfig.getMinimumInfectionChance()
+                    && data.armorLowersInfectionChance() == MainConfig.isArmorLowersInfectionChance(), "wrong values sent: " + data);
+            finish(helper, player);
+        });
+    }
+
+    /** Takes all packets the server sent to the player so far and returns the last HUD payload. */
+    private static ProtectionHUDInfoNetworkPayload hudPacket(EmbeddedChannel channel) {
+        ProtectionHUDInfoNetworkPayload last = null;
+        Object msg;
+        while ((msg = channel.readOutbound()) != null) {
+            if (msg instanceof ClientboundCustomPayloadPacket packet && packet.payload() instanceof ProtectionHUDInfoNetworkPayload payload) {
+                last = payload;
+            }
+        }
+        return last;
     }
 
     // ---------------------------------------------------------------- cures

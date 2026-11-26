@@ -22,6 +22,15 @@ public class ProtectionHudOverlay {
     public static int receivedMinimumInfectionChance = -1;
     public static boolean receivedArmorLowersInfectionChance = false;
 
+    /** Forget the values of the last server: on a server without Contagion the HUD stays hidden. */
+    public static void reset() {
+        infectionProtection = -1;
+        cachedInfectionProtection = -1;
+        receivedBaseInfectionChance = -1;
+        receivedMinimumInfectionChance = -1;
+        receivedArmorLowersInfectionChance = false;
+    }
+
     public static void init() {
         HUD_INSTANCE = new ProtectionHudOverlay();
     }
