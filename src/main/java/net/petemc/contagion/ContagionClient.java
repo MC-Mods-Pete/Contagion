@@ -79,10 +79,6 @@ public class ContagionClient implements ClientModInitializer {
             receivedBaseInfectionChance = payload.baseInfectionChance();
             receivedMinimumInfectionChance = payload.minimumInfectionChance();
             receivedArmorLowersInfectionChance = payload.armorLowersInfectionChance();
-
-            context.client().execute(() -> {
-                Contagion.LOGGER.info("Data for client HUD-received: {} {} {}:", receivedBaseInfectionChance, receivedMinimumInfectionChance, receivedArmorLowersInfectionChance);
-            });
         });
     }
 
