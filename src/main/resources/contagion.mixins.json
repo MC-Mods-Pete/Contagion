@@ -10,6 +10,7 @@
 		"MilkBucketMixin",
 		"PlayerEntityMixin",
         "VillagerEntityMixin",
+		"VillagerHostilesSensorMixin",
 		"ZoglinEntityMixin",
 		"ZombieEntityMixin"
 	],
