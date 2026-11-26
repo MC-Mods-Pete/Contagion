@@ -13,6 +13,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.monster.zombie.ZombieVillager;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.event.EventHooks;
 import net.petemc.contagion.casts.InfectedEntity;
 import net.petemc.contagion.config.MainConfig;
@@ -120,14 +121,20 @@ public class ContagionInfectionEffect extends MobEffect {
                         villagerConverting = true;
                     }
 
-                    if (!villagerConverting) {
+                    if (pLivingEntity instanceof Player player && (player.isCreative() || player.isSpectator())) {
+                        // Creative and spectator players never die from the infection, it just ends.
+                        pLivingEntity.removeEffect(ContagionEffects.INFECTION);
+                    } else if (!villagerConverting) {
                         // Set before the hit: mods like Zombified Player read the flag in LivingDeathEvent.
                         // A totem that saves the entity clears it again (ModEvents.onTotemUsed), with
                         // totemPreventsDyingFromInfection off the totem is not used at all.
                         infectedEntity.contagion_setPlayerDiedFromInfection(true);
                         removeInfectionEffects(pLivingEntity, infectedEntity);
                         pLivingEntity.setHealth(1.0f);
-                        pLivingEntity.hurtServer(level, ContagionDamageTypes.of(level, ContagionDamageTypes.INFECTION), 1000.0f);
+                        if (!pLivingEntity.hurtServer(level, ContagionDamageTypes.of(level, ContagionDamageTypes.INFECTION), 1000.0f)) {
+                            // the hit did not land at all (invulnerable, cancelled by another mod): no death
+                            infectedEntity.contagion_setPlayerDiedFromInfection(false);
+                        }
                     } else if (pLivingEntity instanceof Villager originalVillager) {
                         removeInfectionEffects(pLivingEntity, infectedEntity);
                         convertToZombieVillager(level, originalVillager);
