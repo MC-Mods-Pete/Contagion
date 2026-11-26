@@ -1,6 +1,8 @@
 package net.petemc.contagion.gametest;
 
 import com.mojang.authlib.GameProfile;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -57,7 +59,11 @@ import net.petemc.contagion.item.ContagionItems;
 import net.petemc.contagion.network.ProtectionHUDInfoNetworkPayload;
 import net.petemc.contagion.potion.ContagionPotions;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
 import java.lang.reflect.Method;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -436,6 +442,26 @@ public class ContagionGameTests {
                     && data.armorLowersInfectionChance() == MainConfig.isArmorLowersInfectionChance(), "wrong values sent: " + data);
             finish(helper, player);
         });
+    }
+
+    /** The NeoForge config screen shows every option with its name from the lang files (contagion.configuration.<key>). */
+    @ContagionGameTest(batch = CORE)
+    public static void everyConfigOptionHasAName(GameTestHelper helper) {
+        for (String lang : new String[]{"en_us", "de_de", "pt_br"}) {
+            JsonObject names;
+            try (InputStream in = ContagionGameTests.class.getClassLoader().getResourceAsStream("assets/contagion/lang/" + lang + ".json")) {
+                check(in != null, "lang file " + lang + " not found");
+                names = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+            for (ModConfigSpec spec : new ModConfigSpec[]{MainConfig.SPEC_SERVER, MainConfig.SPEC_CLIENT}) {
+                for (String key : spec.getSpec().valueMap().keySet()) {
+                    check(names.has("contagion.configuration." + key), lang + ": no name for config option " + key);
+                }
+            }
+        }
+        helper.succeed();
     }
 
     /** Takes all packets the server sent to the player so far and returns the last HUD payload. */
