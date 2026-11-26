@@ -1,7 +1,6 @@
 package net.petemc.contagion.effect;
 
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -81,9 +80,9 @@ public class ContagionInfectionEffect extends MobEffect {
                 if (MainConfig.isEnableRandomSymptoms()) {
                     if ((infectedEntity.contagion_getInfectionCooldown() == 0) && (infectedEntity.contagion_getInfectionTicks() > (MainConfig.getRandomSymptomsDuration() * 20L))) {
                         if ((infectedEntity.contagion_getInfectionTicks() % 20) == 0) {
-                            int randomValue = RandomSource.create().nextIntBetweenInclusive(1, 100);
+                            int randomValue = pLivingEntity.getRandom().nextIntBetweenInclusive(1, 100);
                             if (randomValue > (100 - MainConfig.getRandomSymptomsChance())) {
-                                randomValue = RandomSource.create().nextIntBetweenInclusive(1, 4);
+                                randomValue = pLivingEntity.getRandom().nextIntBetweenInclusive(1, 4);
                                 switch (randomValue) {
                                     case 1:
                                         if (!MainConfig.isInfiniteWeaknessAndSlowness()) {
