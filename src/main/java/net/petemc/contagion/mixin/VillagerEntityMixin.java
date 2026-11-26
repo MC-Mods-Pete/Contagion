@@ -1,14 +1,10 @@
 package net.petemc.contagion.mixin;
 
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.petemc.contagion.casts.InfectedEntity;
-import net.petemc.contagion.config.MainConfig;
-import net.petemc.contagion.effect.ContagionEffects;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -68,29 +64,6 @@ public abstract class VillagerEntityMixin implements InfectedEntity {
     @Override public boolean contagion_isInfectious() { return this.contagion_infectious; }
 
     
-    /** Let the villager flee, when an infectious entity is nearby.*/
-    @Inject(method = "customServerAiStep", at = @At("HEAD"))
-    private void injectContagionPanic(CallbackInfo ci) {
-        if (MainConfig.isVillagerFleeFromInfectiousEntities()) {
-            Villager self = (Villager) (Object) this;
-
-            // Performance-Phasing
-            if (!self.level().isClientSide() && (self.tickCount + self.getId()) % 40 == 0) {
-
-                // Search for infectious entities in given radius
-                boolean virusNearby = !self.level().getEntitiesOfClass(LivingEntity.class,
-                        self.getBoundingBox().inflate(8.0),
-                        e -> e.hasEffect(ContagionEffects.INFECTIOUS)
-                ).isEmpty();
-
-                if (virusNearby) {
-                    // Puts the villager in the vanilla panik mode
-                    self.getBrain().setMemory(MemoryModuleType.NEAREST_HOSTILE, self);
-                }
-            }
-        }
-    }
-
     // --- NBT Persistence (mirrors PlayerEntityMixin pattern) ---
 
     /** Load infection data from the villager's CompoundTag when the villager loads.*/
