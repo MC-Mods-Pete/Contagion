@@ -17,6 +17,7 @@ import net.petemc.contagion.casts.InfectedEntity;
 import net.petemc.contagion.config.MainConfig;
 import net.petemc.contagion.effect.ContagionEffects;
 import net.petemc.contagion.effect.ContagionInfectionEffect;
+import net.petemc.contagion.util.ModCompatibility;
 
 /**
  * Handles Aerosol Transmission of infection from infected Players and Villagers.
@@ -61,7 +62,9 @@ public class AerosolTransmissionEvent {
                 entityId, tickCount, (tickCount + entityId) % TICK_INTERVAL);
         }
 
-        if (!(source instanceof ServerPlayer || source instanceof Villager || source instanceof Zombie)) {
+        boolean flag = ModCompatibility.isMobHasMutantsAndZombiesZombieId(source);
+
+        if (!(source instanceof ServerPlayer || source instanceof Villager || source instanceof Zombie || flag)) {
             return;
         }
 
@@ -121,6 +124,10 @@ public class AerosolTransmissionEvent {
                 continue;
             }
 
+            if (target.hasEffect(ContagionEffects.AEROSOL_PROTECTION)) {
+                continue;
+            }
+
             float roll = serverLevel.getRandom().nextFloat();
             if (roll < prob) {
                 debugLog("-> INFECTING player '{}'! pos={}/{} prob={} distSq={}", 
@@ -154,6 +161,10 @@ public class AerosolTransmissionEvent {
             }
 
             if (target.hasEffect(ContagionEffects.IMMUNITY)) {
+                continue;
+            }
+
+            if (target.hasEffect(ContagionEffects.AEROSOL_PROTECTION)) {
                 continue;
             }
 
