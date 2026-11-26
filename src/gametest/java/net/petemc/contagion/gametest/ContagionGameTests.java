@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.PacketFlow;
@@ -28,6 +29,10 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.crafting.BrewingInput;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.storage.TagValueOutput;
@@ -39,6 +44,8 @@ import net.petemc.contagion.casts.InfectedEntity;
 import net.petemc.contagion.damage_type.ContagionDamageTypes;
 import net.petemc.contagion.effect.ContagionEffects;
 import net.petemc.contagion.infection.InfectionHelper;
+import net.petemc.contagion.item.ContagionItems;
+import net.petemc.contagion.potion.ContagionPotions;
 
 import java.util.UUID;
 
@@ -335,6 +342,27 @@ public class ContagionGameTests {
     }
 
     // ---------------------------------------------------------------- cures
+
+    @ContagionGameTest(batch = CORE)
+    public static void curePotionCanBeBrewed(GameTestHelper helper) {
+        // brewing recipes are data driven since 26.1 (recipe type minecraft:brewing)
+        ItemStack awkward = PotionContents.createItemStack(Items.POTION, Potions.AWKWARD);
+        ItemStack cure = brew(helper, awkward, new ItemStack(ContagionItems.GOLD_STREAKED_FLESH.get()));
+        check(potionOf(cure).is(ContagionPotions.CURE_POTION), "awkward potion + gold streaked flesh does not brew the cure potion");
+        ItemStack longCure = brew(helper, cure, new ItemStack(Items.REDSTONE));
+        check(potionOf(longCure).is(ContagionPotions.LONG_CURE_POTION), "cure potion + redstone does not brew the long cure potion");
+        helper.succeed();
+    }
+
+    private static ItemStack brew(GameTestHelper helper, ItemStack potion, ItemStack reagent) {
+        BrewingInput input = new BrewingInput(potion, reagent);
+        return helper.getLevel().recipeAccess().getRecipeFor(RecipeType.BREWING, input, helper.getLevel())
+                .map(recipe -> recipe.value().assemble(input)).orElse(ItemStack.EMPTY);
+    }
+
+    private static PotionContents potionOf(ItemStack stack) {
+        return stack.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY);
+    }
 
     @ContagionGameTest(batch = CORE)
     public static void immunityCuresInfection(GameTestHelper helper) {
