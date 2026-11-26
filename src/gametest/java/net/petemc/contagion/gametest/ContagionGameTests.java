@@ -47,6 +47,7 @@ public class ContagionGameTests {
     private static final String CORE = "contagion_core";
     private static final String OPTIONS = "contagion_options";
     private static final String AIRBORNE = "contagion_airborne";
+    private static final String AIRBORNE_VILLAGERS = "contagion_airborne_villagers";
 
     // ---------------------------------------------------------------- batch setup
 
@@ -96,10 +97,24 @@ public class ContagionGameTests {
         commonSetup(level);
         TestConfig.set("enableAirborneInfection", true);
         TestConfig.set("airborneMaxChance", 100);
+        TestConfig.set("allowAirborneInfectionForVillagers", false);
     }
 
     @BatchTeardown(AIRBORNE)
     public static void afterAirborne(ServerLevel level) {
+        TestConfig.restore();
+    }
+
+    @BatchSetup(AIRBORNE_VILLAGERS)
+    public static void beforeAirborneVillagers(ServerLevel level) {
+        commonSetup(level);
+        TestConfig.set("enableAirborneInfection", true);
+        TestConfig.set("airborneMaxChance", 100);
+        TestConfig.set("allowAirborneInfectionForVillagers", true);
+    }
+
+    @BatchTeardown(AIRBORNE_VILLAGERS)
+    public static void afterAirborneVillagers(ServerLevel level) {
         TestConfig.restore();
     }
 
@@ -111,16 +126,17 @@ public class ContagionGameTests {
  * The player is not ticked by the server either (that happens via the connection), so the test ticks it.
      */
     private static ServerPlayer survivalPlayer(GameTestHelper helper, double x, double z) {
+        return testPlayer(helper, x, z, GameType.SURVIVAL);
+    }
+
+    private static ServerPlayer testPlayer(GameTestHelper helper, double x, double z, GameType gameType) {
         ServerLevel level = helper.getLevel();
         CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "test-player"), false);
-        ServerPlayer player = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation()) {
-            @Override public boolean isSpectator() { return false; }
-            @Override public boolean isCreative() { return false; }
-        };
+        ServerPlayer player = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation()) {}; // subclass: NeoForge config sync skips test players
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
         new EmbeddedChannel(connection); // fires channelActive, which sets the connection's channel
         level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
-        player.setGameMode(GameType.SURVIVAL); // the GameTest level is creative, new players would be too
+        player.setGameMode(gameType); // the GameTest level is creative, new players would be too
         clearSpawnProtection(player);
         // Server players are ticked through their network connection, which is not registered here.
         helper.onEachTick(() -> {
@@ -378,6 +394,58 @@ public class ContagionGameTests {
             check(player.hasEffect(ContagionEffects.INFECTION), "player next to an infectious zombie not infected");
             player.discard();
             zombie.discard();
+        });
+    }
+
+    /** An infectious zombie that stays put. */
+    private static Zombie infectiousZombie(GameTestHelper helper, double x, double z) {
+        Zombie zombie = spawnStill(helper, EntityTypes.ZOMBIE, x, z);
+        zombie.addEffect(new MobEffectInstance(ContagionEffects.INFECTIOUS, 1000));
+        return zombie;
+    }
+
+    // ISSUE-001: allowAirborneInfectionForVillagers must also stop villagers from catching it ("transmit and receive")
+    @GameTest(environment = ENV + AIRBORNE, structure = STRUCTURE, maxTicks = 400)
+    public void villagerNotInfectedThroughTheAirWhenDisabled(GameTestHelper helper) {
+        Zombie zombie = infectiousZombie(helper, 3.5, 2.5);
+        Villager villager = spawnStill(helper, EntityTypes.VILLAGER, 3.0, 2.5);
+        helper.runAtTickTime(320, () -> { // at least 3 airborne checks
+            check(!villager.hasEffect(ContagionEffects.INFECTION), "villager infected through the air although disabled");
+            villager.discard();
+            zombie.discard();
+            helper.succeed();
+        });
+    }
+
+    @GameTest(environment = ENV + AIRBORNE_VILLAGERS, structure = STRUCTURE, maxTicks = 350)
+    public void villagerInfectedThroughTheAirWhenEnabled(GameTestHelper helper) {
+        Zombie zombie = infectiousZombie(helper, 3.5, 2.5);
+        Villager villager = spawnStill(helper, EntityTypes.VILLAGER, 3.0, 2.5);
+        helper.succeedWhen(() -> {
+            check(villager.hasEffect(ContagionEffects.INFECTION), "villager next to an infectious zombie not infected");
+            villager.discard();
+            zombie.discard();
+        });
+    }
+
+    // ISSUE-002: players in creative or spectator mode must not catch the infection through the air
+    @GameTest(environment = ENV + AIRBORNE, structure = STRUCTURE, maxTicks = 400)
+    public void creativePlayerNotInfectedThroughTheAir(GameTestHelper helper) {
+        airborneIgnoresPlayer(helper, GameType.CREATIVE);
+    }
+
+    @GameTest(environment = ENV + AIRBORNE, structure = STRUCTURE, maxTicks = 400)
+    public void spectatorNotInfectedThroughTheAir(GameTestHelper helper) {
+        airborneIgnoresPlayer(helper, GameType.SPECTATOR);
+    }
+
+    private static void airborneIgnoresPlayer(GameTestHelper helper, GameType gameType) {
+        Zombie zombie = infectiousZombie(helper, 3.5, 2.5);
+        ServerPlayer player = testPlayer(helper, 3.0, 2.5, gameType);
+        helper.runAtTickTime(320, () -> {
+            check(!player.hasEffect(ContagionEffects.INFECTION), gameType + " player infected through the air");
+            zombie.discard();
+            finish(helper, player);
         });
     }
 
