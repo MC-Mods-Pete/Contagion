@@ -10,8 +10,8 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.petemc.contagion.config.MainConfig;
 import net.petemc.contagion.effect.ContagionEffects;
+import net.petemc.contagion.infection.InfectionHelper;
 import net.petemc.contagion.network.NetworkPayloads;
-import org.jspecify.annotations.Nullable;
 
 public class ContagionClient implements ClientModInitializer {
     Identifier hudArmorTexture = Identifier.fromNamespaceAndPath(Contagion.MOD_ID, "textures/hud/contagion_transparent16.png");
@@ -70,22 +70,11 @@ public class ContagionClient implements ClientModInitializer {
         });
     }
 
-    private int getEffectiveInfectProtection(@Nullable LocalPlayer clientPlayerEntity) {
-        int effectInfectProtection;
-        if (receivedBaseInfectionChance > 100) {
-            effectInfectProtection = 0;
-        } else {
-            effectInfectProtection = 100 - receivedBaseInfectionChance;
-        }
-        if (receivedArmorLowersInfectionChance) {
-            effectInfectProtection = effectInfectProtection + (clientPlayerEntity.getArmorValue() * 3);
-        }
-        if (effectInfectProtection > (100 - receivedMinimumInfectionChance)) {
-            effectInfectProtection = 100 - receivedMinimumInfectionChance;
-        }
+    private int getEffectiveInfectProtection(LocalPlayer clientPlayerEntity) {
         if (clientPlayerEntity.hasEffect(ContagionEffects.IMMUNITY)) {
-            effectInfectProtection = 100;
+            return 100;
         }
-        return effectInfectProtection;
+        return InfectionHelper.protection(receivedBaseInfectionChance, receivedMinimumInfectionChance,
+                receivedArmorLowersInfectionChance, clientPlayerEntity.getArmorValue());
     }
 }
