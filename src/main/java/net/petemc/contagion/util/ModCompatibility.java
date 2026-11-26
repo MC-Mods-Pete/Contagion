@@ -18,6 +18,11 @@ public class ModCompatibility {
         return FabricLoader.getInstance().isModLoaded("undeadnights");
     }
 
+    /** True for zombie-like mobs of supported mods (if enabled in the config), they infect like zombies. */
+    public static boolean isCompatZombie(Entity entity) {
+        return isMobHasMutantsAndZombiesZombieId(entity);
+    }
+
     /**
      * Check if the entity is one of the zombies of Mutants and Zombies (namespace "mutantszombies").
      */
@@ -30,5 +35,4 @@ public class ModCompatibility {
         boolean flag2 = id.contains("blister") || id.contains("split") || id.contains("zombie_brute") || id.contains("mutant_zombie");
         return flag && flag2;
     }
-
 }
