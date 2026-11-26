@@ -155,7 +155,7 @@ public class MainConfig implements ConfigData
     private boolean enableAirborneInfection = false;
 
     @ConfigEntry.Gui.Tooltip()
-    @Comment("If true, Villages are also able to transmit and receive the infection via airborne (aerosol) transmission")
+    @Comment("If true, Villagers can also spread and catch the infection via airborne (aerosol) transmission")
     private boolean allowAirborneInfectionForVillagers = false;
 
     @ConfigEntry.Gui.Tooltip()
