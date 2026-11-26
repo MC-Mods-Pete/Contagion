@@ -24,7 +24,6 @@ public abstract class VillagerEntityMixin implements InfectedEntity {
     @Unique
     private long contagion_initialInfectionDuration = 0L;
     @Unique
-    private boolean contagion_infectious = false;
 
     /** Override: sets whether the villager is infected. */
     @Override public void contagion_setInfection(boolean infectedValue) { this.contagion_isInfected = infectedValue; }
@@ -56,12 +55,6 @@ public abstract class VillagerEntityMixin implements InfectedEntity {
     /** Override: returns the initial infection duration set when infection began. */
     @Override public long contagion_getInitialInfectionDuration() { return this.contagion_initialInfectionDuration; }
 
-    /** Override: sets whether the villager can transmit the infection to others. */
-    @Override public void contagion_setInfectious(boolean infectiousValue) { this.contagion_infectious = infectiousValue; }
-
-    /** Override: returns true if the villager is currently a valid infection spreader. */
-    @Override public boolean contagion_isInfectious() { return this.contagion_infectious; }
-
     
     // --- NBT Persistence (mirrors PlayerEntityMixin pattern) ---
 
@@ -73,7 +66,6 @@ public abstract class VillagerEntityMixin implements InfectedEntity {
         this.contagion_infectionTicks = valueInput.getLongOr("contagion_infection_ticks", 0L);
         this.contagion_infectionCooldown = valueInput.getLongOr("contagion_infection_cooldown", 0L);
         this.contagion_initialInfectionDuration = valueInput.getLongOr("contagion_initial_infection_duration", 0L);
-        this.contagion_infectious = valueInput.getBooleanOr("contagion_is_infectious", false);
     }
 
     /** Save infection data to the villager's CompoundTag for persistence across reloads and saves.*/
@@ -84,6 +76,5 @@ public abstract class VillagerEntityMixin implements InfectedEntity {
         valueOutput.putLong("contagion_infection_ticks", this.contagion_infectionTicks);
         valueOutput.putLong("contagion_infection_cooldown", this.contagion_infectionCooldown);
         valueOutput.putLong("contagion_initial_infection_duration", this.contagion_initialInfectionDuration);
-        valueOutput.putBoolean("contagion_is_infectious", this.contagion_infectious);
     }
 }
