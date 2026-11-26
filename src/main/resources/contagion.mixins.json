@@ -8,6 +8,7 @@
 		"InfectedPlayerAttackMixin",
 		"InfectionApplicableMixin",
 		"IronGolemEntityMixin",
+		"MobEffectInstanceAccessor",
 		"MobMixin",
 		"MilkBucketMixin",
 		"PlayerEntityMixin",

@@ -14,10 +14,24 @@ import net.petemc.contagion.Contagion;
 import net.petemc.contagion.config.MainConfig;
 import net.petemc.contagion.effect.ContagionEffects;
 import net.petemc.contagion.item.ContagionItems;
+import net.petemc.contagion.mixin.MobEffectInstanceAccessor;
 
 public class ContagionPotions {
     public static Holder<Potion> CURE_POTION;
     public static Holder<Potion> LONG_CURE_POTION;
+
+    /**
+     * Sets the duration of the immunity effect of both cure potions (long cure: three times as long).
+     * Called when the config is saved (Mod Menu), works for shorter durations too.
+     */
+    public static void setImmunityDuration(int seconds) {
+        setDuration(CURE_POTION.value(), seconds * 20);
+        setDuration(LONG_CURE_POTION.value(), seconds * 20 * 3);
+    }
+
+    private static void setDuration(Potion potion, int ticks) {
+        ((MobEffectInstanceAccessor) potion.getEffects().getFirst()).contagion$setDuration(ticks);
+    }
 
     public static Holder<Potion> registerPotion(String name, MobEffectInstance mobEffectInstance) {
         return Registry.registerForHolder(BuiltInRegistries.POTION, Identifier.fromNamespaceAndPath(Contagion.MOD_ID, name), new Potion(name, mobEffectInstance));
