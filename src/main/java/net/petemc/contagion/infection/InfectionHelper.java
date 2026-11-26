@@ -70,12 +70,17 @@ public final class InfectionHelper {
     }
 
     /**
-     * Infects a villager unless already infected.
+     * Infects a villager unless already infected. Like for players, the Immunity effect prevents the infection.
      *
      * @return true if the villager got infected
      */
     public static boolean infectVillager(Villager target) {
         if (target.level().isClientSide() || target.hasEffect(ContagionEffects.INFECTION)) {
+            return false;
+        }
+        if (target.hasEffect(ContagionEffects.IMMUNITY)) {
+            target.level().playSound(null, target.getX(), target.getY(), target.getZ(),
+                    ContagionSounds.INFECTION_PREVENTED.get(), SoundSource.BLOCKS, 1.0F, 3);
             return false;
         }
         addInfection(target);
