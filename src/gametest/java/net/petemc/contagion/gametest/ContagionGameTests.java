@@ -32,6 +32,7 @@ import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.monster.zombie.ZombieVillager;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
@@ -358,6 +359,37 @@ public class ContagionGameTests {
             check(killedByInfection(player), "player did not die from the infection damage type");
             player.discard();
         });
+    }
+
+    @GameTest(environment = ENV + CORE, structure = STRUCTURE, maxTicks = 100)
+    public void contagiousFleshInfects(GameTestHelper helper) {
+        ServerPlayer player = survivalPlayer(helper, 2.5, 2.5);
+        eat(helper, player, ContagionItems.CONTAGIOUS_FLESH);
+        helper.runAfterDelay(2, () -> {
+            check(player.hasEffect(ContagionEffects.INFECTION), "eating contagious flesh did not infect");
+            check(infected(player).contagion_isPlayerInfected(), "infection state not initialised");
+            finish(helper, player);
+        });
+    }
+
+    @GameTest(environment = ENV + CORE, structure = STRUCTURE, maxTicks = 100)
+    public void contagiousFleshDoesNotExtendInfection(GameTestHelper helper) {
+        ServerPlayer player = survivalPlayer(helper, 2.5, 2.5);
+        player.addEffect(new MobEffectInstance(ContagionEffects.INFECTION, 400));
+        helper.runAtTickTime(40, () -> eat(helper, player, ContagionItems.CONTAGIOUS_FLESH));
+        helper.runAtTickTime(45, () -> {
+            MobEffectInstance infection = player.getEffect(ContagionEffects.INFECTION);
+            check(infection != null, "infection gone after eating contagious flesh");
+            long timer = infected(player).contagion_getInfectionTicks();
+            check(timer < 370, "infection timer was reset: " + timer);
+            // the shown effect must run out together with the timer
+            check(Math.abs(infection.getDuration() - timer) <= 2, "shown duration " + infection.getDuration() + " differs from the timer " + timer);
+            finish(helper, player);
+        });
+    }
+
+    private static void eat(GameTestHelper helper, ServerPlayer player, Item food) {
+        new ItemStack(food).finishUsingItem(helper.getLevel(), player);
     }
 
     @GameTest(environment = ENV + CORE, structure = STRUCTURE, maxTicks = 100)
