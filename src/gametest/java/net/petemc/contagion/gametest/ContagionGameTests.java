@@ -1,0 +1,301 @@
+package net.petemc.contagion.gametest;
+
+import com.mojang.authlib.GameProfile;
+import io.netty.channel.embedded.EmbeddedChannel;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Zoglin;
+import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.monster.zombie.ZombieVillager;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.EventHooks;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
+import net.petemc.contagion.Contagion;
+import net.petemc.contagion.casts.InfectedEntity;
+import net.petemc.contagion.effect.ContagionEffects;
+
+import java.util.UUID;
+
+/**
+ * Headless tests for the core mechanics (run with {@code mcgradle runGameTestServer}).
+ * Tests of one batch run at the same time, config overrides are set per batch.
+ */
+public class ContagionGameTests {
+    private static final String CORE = "contagion_core";
+    private static final String OPTIONS = "contagion_options";
+
+    // ---------------------------------------------------------------- batch setup
+
+    private static void commonSetup(ServerLevel level) {
+        level.getServer().setDifficulty(Difficulty.NORMAL, true);
+        level.getGameRules().set(GameRules.PVP, true, level.getServer());
+        TestConfig.set("baseInfectionChance", 100);   // every hit infects
+        TestConfig.set("minimumInfectionChance", 10);
+        TestConfig.set("enableRandomSymptoms", false); // no random effects in the way
+        TestConfig.set("totemPreventsDyingFromInfection", true);
+        TestConfig.set("villagerZombieConversion", true);
+        TestConfig.set("milkCuresInfection", false);
+        TestConfig.set("goldenAppleCuresInfection", false);
+        TestConfig.set("allowPlayersToInfectPlayers", false);
+    }
+
+    @BatchSetup(CORE)
+    public static void beforeCore(ServerLevel level) {
+        commonSetup(level);
+    }
+
+    @BatchTeardown(CORE)
+    public static void afterCore(ServerLevel level) {
+        TestConfig.restore();
+    }
+
+    @BatchSetup(OPTIONS)
+    public static void beforeOptions(ServerLevel level) {
+        commonSetup(level);
+        TestConfig.set("milkCuresInfection", true);
+        TestConfig.set("goldenAppleCuresInfection", true);
+        TestConfig.set("allowPlayersToInfectPlayers", true);
+    }
+
+    @BatchTeardown(OPTIONS)
+    public static void afterOptions(ServerLevel level) {
+        TestConfig.restore();
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    /**
+     * Survival server player in the test level. Like {@code GameTestHelper.makeMockServerPlayerInLevel()},
+     * but in survival mode: the vanilla helper makes a creative player, and creative players are never infected.
+ * The player is not ticked by the server either (that happens via the connection), so the test ticks it.
+     */
+    private static ServerPlayer survivalPlayer(GameTestHelper helper, double x, double z) {
+        ServerLevel level = helper.getLevel();
+        CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "test-player"), false);
+        ServerPlayer player = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation()) {
+            @Override public boolean isSpectator() { return false; }
+            @Override public boolean isCreative() { return false; }
+        };
+        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(connection); // fires channelActive, which sets the connection's channel
+        NetworkRegistry.configureMockConnection(connection); // act like a NeoForge client with all our payloads
+        level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
+        player.setGameMode(GameType.SURVIVAL); // the GameTest level is creative, new players would be too
+        clearSpawnProtection(player);
+        // Server players are ticked through their network connection, which is not registered here.
+        helper.onEachTick(() -> {
+            if (!player.isRemoved()) player.doTick();
+        });
+        Vec3 pos = helper.absoluteVec(new Vec3(x, 1, z));
+        player.snapTo(pos.x, pos.y, pos.z, 0, 0);
+        return player;
+    }
+
+    /** A freshly joined player ignores damage until its client has loaded the level; tests need it vulnerable right away. */
+    private static void clearSpawnProtection(ServerPlayer player) {
+        player.connection.markClientLoaded();
+    }
+
+    private static <T extends Mob> T spawnStill(GameTestHelper helper, EntityType<T> type, double x, double z) {
+        T mob = helper.spawn(type, new Vec3(x, 1, z));
+        mob.setNoAi(true);
+        return mob;
+    }
+
+    private static InfectedEntity infected(Object entity) {
+        return (InfectedEntity) entity;
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) throw new GameTestAssertException(Component.literal(message), 0);
+    }
+
+    private static void finish(GameTestHelper helper, ServerPlayer... players) {
+        for (ServerPlayer p : players) p.discard();
+        helper.succeed();
+    }
+
+    // ---------------------------------------------------------------- infection sources
+
+    @ContagionGameTest(batch = CORE)
+    public static void zombieHitInfectsPlayer(GameTestHelper helper) {
+        ServerPlayer player = survivalPlayer(helper, 2.5, 2.5);
+        Zombie zombie = spawnStill(helper, EntityTypes.ZOMBIE, 3.5, 2.5);
+        check(zombie.doHurtTarget(helper.getLevel(), player), "zombie hit did not land");
+        helper.runAfterDelay(2, () -> {
+            check(player.hasEffect(ContagionEffects.INFECTION), "player not infected after zombie hit");
+            check(infected(player).contagion_isPlayerInfected(), "infection state not initialised");
+            finish(helper, player);
+        });
+    }
+
+    @ContagionGameTest(batch = CORE)
+    public static void zoglinHitInfectsPlayer(GameTestHelper helper) {
+        ServerPlayer player = survivalPlayer(helper, 2.5, 2.5);
+        Zoglin zoglin = spawnStill(helper, EntityTypes.ZOGLIN, 3.5, 2.5);
+        check(zoglin.doHurtTarget(helper.getLevel(), player), "zoglin hit did not land");
+        helper.runAfterDelay(2, () -> {
+            check(player.hasEffect(ContagionEffects.INFECTION), "player not infected after zoglin hit");
+            finish(helper, player);
+        });
+    }
+
+    @ContagionGameTest(batch = CORE)
+    public static void immunityBlocksZombieInfection(GameTestHelper helper) {
+        ServerPlayer player = survivalPlayer(helper, 2.5, 2.5);
+        player.addEffect(new MobEffectInstance(ContagionEffects.IMMUNITY, 200));
+        Zombie zombie = spawnStill(helper, EntityTypes.ZOMBIE, 3.5, 2.5);
+        check(zombie.doHurtTarget(helper.getLevel(), player), "zombie hit did not land");
+        helper.runAfterDelay(2, () -> {
+            check(!player.hasEffect(ContagionEffects.INFECTION), "immune player got infected");
+            finish(helper, player);
+        });
+    }
+
+    // ---------------------------------------------------------------- course of the infection
+
+    @ContagionGameTest(batch = CORE, timeoutTicks = 100)
+    public static void infectionTimerKillsPlayer(GameTestHelper helper) {
+        ServerPlayer player = survivalPlayer(helper, 2.5, 2.5);
+        player.addEffect(new MobEffectInstance(ContagionEffects.INFECTION, 40));
+        helper.succeedWhen(() -> {
+            check(player.isDeadOrDying(), "player still alive after the infection timer ran out");
+            check(infected(player).contagion_playerDiedFromInfection(), "died-from-infection flag not set");
+            player.discard();
+        });
+    }
+
+    @ContagionGameTest(batch = CORE, timeoutTicks = 100)
+    public static void totemSavesPlayerFromInfection(GameTestHelper helper) {
+        ServerPlayer player = survivalPlayer(helper, 2.5, 2.5);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+        player.addEffect(new MobEffectInstance(ContagionEffects.INFECTION, 40));
+        helper.runAtTickTime(60, () -> {
+            check(player.isAlive(), "player died although holding a totem");
+            check(player.getMainHandItem().isEmpty(), "totem was not used");
+            check(!player.hasEffect(ContagionEffects.INFECTION), "infection still active after the totem");
+            finish(helper, player);
+        });
+    }
+
+    @ContagionGameTest(batch = CORE)
+    public static void infectiousPhaseStartsAtFortyPercent(GameTestHelper helper) {
+        Villager villager = spawnStill(helper, EntityTypes.VILLAGER, 2.5, 2.5);
+        villager.addEffect(new MobEffectInstance(ContagionEffects.INFECTION, 100));
+        // infectious once at most 60 % of the timer are left, i.e. after 40 of 100 ticks
+        helper.runAtTickTime(30, () -> check(!villager.hasEffect(ContagionEffects.INFECTIOUS), "infectious too early"));
+        helper.runAtTickTime(50, () -> {
+            check(villager.hasEffect(ContagionEffects.INFECTIOUS), "not infectious after 50 % of the timer");
+            villager.discard();
+            helper.succeed();
+        });
+    }
+
+    @ContagionGameTest(batch = CORE, timeoutTicks = 100)
+    public static void infectedVillagerTurnsIntoZombieVillager(GameTestHelper helper) {
+        Villager villager = spawnStill(helper, EntityTypes.VILLAGER, 2.5, 2.5);
+        villager.setVillagerData(villager.getVillagerData().withProfession(helper.getLevel().registryAccess(), VillagerProfession.FARMER));
+        villager.addEffect(new MobEffectInstance(ContagionEffects.INFECTION, 40));
+        helper.succeedWhen(() -> {
+            helper.assertEntityNotPresent(EntityTypes.VILLAGER);
+            helper.assertEntityPresent(EntityTypes.ZOMBIE_VILLAGER);
+            ZombieVillager zombie = helper.getLevel().getEntitiesOfClass(ZombieVillager.class, villager.getBoundingBox().inflate(4)).get(0);
+            check(zombie.getVillagerData().profession().is(VillagerProfession.FARMER), "profession not kept");
+            zombie.discard();
+        });
+    }
+
+    // ---------------------------------------------------------------- cures
+
+    @ContagionGameTest(batch = CORE)
+    public static void immunityCuresInfection(GameTestHelper helper) {
+        Villager villager = spawnStill(helper, EntityTypes.VILLAGER, 2.5, 2.5);
+        villager.addEffect(new MobEffectInstance(ContagionEffects.INFECTION, 400));
+        helper.runAfterDelay(5, () -> villager.addEffect(new MobEffectInstance(ContagionEffects.IMMUNITY, 100)));
+        helper.runAfterDelay(10, () -> {
+            check(!villager.hasEffect(ContagionEffects.INFECTION), "immunity did not cure the infection");
+            villager.discard();
+            helper.succeed();
+        });
+    }
+
+    @ContagionGameTest(batch = CORE)
+    public static void goldStreakedFleshResetsTimer(GameTestHelper helper) {
+        ServerPlayer player = survivalPlayer(helper, 2.5, 2.5);
+        player.addEffect(new MobEffectInstance(ContagionEffects.INFECTION, 200));
+        helper.runAtTickTime(60, () -> {
+            check(infected(player).contagion_getInfectionTicks() < 160, "timer did not run");
+            player.addEffect(new MobEffectInstance(ContagionEffects.RESET_INFECTION, 1));
+        });
+        helper.runAtTickTime(65, () -> {
+            check(player.hasEffect(ContagionEffects.INFECTION), "infection gone instead of reset");
+            check(infected(player).contagion_getInfectionTicks() > 190, "timer not reset, ticks left: " + infected(player).contagion_getInfectionTicks());
+            finish(helper, player);
+        });
+    }
+
+    @ContagionGameTest(batch = CORE)
+    public static void milkDoesNotCureByDefault(GameTestHelper helper) {
+        ServerPlayer player = survivalPlayer(helper, 2.5, 2.5);
+        player.addEffect(new MobEffectInstance(ContagionEffects.INFECTION, 400));
+        helper.runAfterDelay(2, () -> {
+            new ItemStack(Items.MILK_BUCKET).finishUsingItem(helper.getLevel(), player);
+            check(player.hasEffect(ContagionEffects.INFECTION), "milk cured the infection although disabled");
+            finish(helper, player);
+        });
+    }
+
+    @ContagionGameTest(batch = OPTIONS)
+    public static void milkCuresWhenEnabled(GameTestHelper helper) {
+        ServerPlayer player = survivalPlayer(helper, 2.5, 2.5);
+        player.addEffect(new MobEffectInstance(ContagionEffects.INFECTION, 400));
+        helper.runAfterDelay(2, () -> {
+            new ItemStack(Items.MILK_BUCKET).finishUsingItem(helper.getLevel(), player);
+            check(!player.hasEffect(ContagionEffects.INFECTION), "milk did not cure the infection");
+            finish(helper, player);
+        });
+    }
+
+    @ContagionGameTest(batch = OPTIONS)
+    public static void goldenAppleCuresWhenEnabled(GameTestHelper helper) {
+        ServerPlayer player = survivalPlayer(helper, 2.5, 2.5);
+        player.addEffect(new MobEffectInstance(ContagionEffects.INFECTION, 400));
+        helper.runAfterDelay(2, () -> {
+            EventHooks.onItemUseFinish(player, new ItemStack(Items.GOLDEN_APPLE), 0, ItemStack.EMPTY);
+            check(!player.hasEffect(ContagionEffects.INFECTION), "golden apple did not cure the infection");
+            finish(helper, player);
+        });
+    }
+
+    // ---------------------------------------------------------------- spreading
+
+    @ContagionGameTest(batch = OPTIONS)
+    public static void infectedPlayerInfectsPlayer(GameTestHelper helper) {
+        ServerPlayer attacker = survivalPlayer(helper, 2.5, 2.5);
+        ServerPlayer target = survivalPlayer(helper, 3.5, 2.5);
+        attacker.addEffect(new MobEffectInstance(ContagionEffects.INFECTION, 400));
+        helper.runAfterDelay(2, () -> {
+            attacker.attack(target);
+            check(target.hasEffect(ContagionEffects.INFECTION), "attacked player not infected");
+            finish(helper, attacker, target);
+        });
+    }
+}
