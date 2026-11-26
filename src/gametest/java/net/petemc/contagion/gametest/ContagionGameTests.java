@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
@@ -31,6 +32,7 @@ import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.GameType;
@@ -464,6 +466,29 @@ public class ContagionGameTests {
 
     private static PotionContents potionOf(ItemStack stack) {
         return stack.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY);
+    }
+
+    @ContagionGameTest(batch = CORE)
+    public static void curePotionDurationFollowsConfig(GameTestHelper helper) {
+        ServerPlayer player = survivalPlayer(helper, 2.5, 2.5);
+        int configured = MainConfig.getImmunityDuration();
+        try {
+            // first longer, then shorter: a config reload with a smaller value must shorten the potions too
+            ContagionPotions.setImmunityDuration(configured + 100);
+            ContagionPotions.setImmunityDuration(30);
+            check(drinkAndGetImmunity(helper, player, ContagionPotions.CURE_POTION) == 30 * 20, "cure potion does not last 30 s");
+            player.removeEffect(ContagionEffects.IMMUNITY);
+            check(drinkAndGetImmunity(helper, player, ContagionPotions.LONG_CURE_POTION) == 30 * 20 * 3, "long cure potion does not last 90 s");
+        } finally {
+            ContagionPotions.setImmunityDuration(configured);
+        }
+        finish(helper, player);
+    }
+
+    private static int drinkAndGetImmunity(GameTestHelper helper, ServerPlayer player, Holder<Potion> potion) {
+        PotionContents.createItemStack(Items.POTION, potion).finishUsingItem(helper.getLevel(), player);
+        MobEffectInstance immunity = player.getEffect(ContagionEffects.IMMUNITY);
+        return immunity == null ? -1 : immunity.getDuration();
     }
 
     @ContagionGameTest(batch = CORE)

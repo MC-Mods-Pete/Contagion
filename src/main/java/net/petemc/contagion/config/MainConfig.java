@@ -1,13 +1,12 @@
 package net.petemc.contagion.config;
 
-import net.minecraft.world.effect.MobEffectInstance;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.petemc.contagion.Contagion;
-import net.petemc.contagion.effect.ContagionEffects;
 import net.petemc.contagion.item.ContagionConsumables;
+import net.petemc.contagion.mixin.MobEffectInstanceAccessor;
 import net.petemc.contagion.network.ContagionNetworkMessages;
 import net.petemc.contagion.potion.ContagionPotions;
 
@@ -240,10 +239,7 @@ public class MainConfig
 
             immunityDuration = IMMUNITY_DURATION.get();
             // update cure potions with immunity value loaded from config file
-            MobEffectInstance cureMobEffectInstance = new MobEffectInstance(ContagionEffects.IMMUNITY, immunityDuration * 20, 0);
-            MobEffectInstance longCureMobEffectInstance = new MobEffectInstance(ContagionEffects.IMMUNITY, immunityDuration * 20 * 3, 0);
-            ContagionPotions.CURE_POTION.getDelegate().value().getEffects().getFirst().update(cureMobEffectInstance);
-            ContagionPotions.LONG_CURE_POTION.getDelegate().value().getEffects().getFirst().update(longCureMobEffectInstance);
+            ContagionPotions.setImmunityDuration(immunityDuration);
 
             milkCuresInfection = MILK_CURES_INFECTION.get();
             totemPreventsDyingFromInfection = TOTEM_PREVENTS_DYING_FROM_INFECTION.get();
@@ -266,9 +262,8 @@ public class MainConfig
             enchantedGoldenAppleCuresInfection = ENCHANTED_GOLDEN_APPLE_CURES_INFECTION.get();
             enableDebugMessages = ENABLE_DEBUG_MESSAGES.get();
 
-            // update CONTAGIOUS_FLESH infection effect with duration loaded from config file
-            ContagionConsumables.CONTAGIOUS_FLESH_INFECTION_EFFECT.update(
-                    new MobEffectInstance(ContagionEffects.INFECTION, infectionDuration * 20, 0));
+            // update CONTAGIOUS_FLESH infection effect with duration loaded from config file (set directly: update() only extends)
+            ((MobEffectInstanceAccessor) ContagionConsumables.CONTAGIOUS_FLESH_INFECTION_EFFECT).contagion$setDuration(infectionDuration * 20);
 
             if (event instanceof ModConfigEvent.Reloading && event.getConfig().getSpec() == SPEC_SERVER) {
                 // the HUD of connected players shows the protection with the old values otherwise
