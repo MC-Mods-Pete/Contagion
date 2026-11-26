@@ -7,10 +7,12 @@ import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ConversionParams;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.monster.zombie.ZombieVillager;
 import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.entity.npc.villager.VillagerData;
 import net.minecraft.world.item.Items;
 import net.petemc.contagion.casts.InfectedEntity;
 import net.petemc.contagion.config.MainConfig;
@@ -136,14 +138,8 @@ public class ContagionInfectionEffect extends MobEffect {
 
                     if (villagerConverting && !infectedEntity.contagion_playerDiedFromInfection()) {
                         if (pLivingEntity instanceof Villager originalVillager) {
-                            VillagerData villagerData = originalVillager.getVillagerData();
-                            ZombieVillager zombie = new ZombieVillager(EntityType.ZOMBIE_VILLAGER, pLivingEntity.level());
-                            zombie.setPos(originalVillager.getX(), originalVillager.getY(), originalVillager.getZ());
-                            zombie.setAggressive(true);
-                            zombie.setVillagerData(villagerData);
-                            pLivingEntity.level().addFreshEntity(zombie);
                             removeInfectionEffects(pLivingEntity, infectedEntity);
-                            pLivingEntity.kill(level);
+                            convertToZombieVillager(level, originalVillager);
                         }
                     }
 
@@ -166,6 +162,28 @@ public class ContagionInfectionEffect extends MobEffect {
         if (!pLivingEntity.hasEffect(ContagionEffects.INFECTIOUS) && ticksRemaining <= infectiousThreshold) {
             // Apply for exactly the remaining ticks of the infection so both expire simultaneously
             pLivingEntity.addEffect(new MobEffectInstance(ContagionEffects.INFECTIOUS, (int)(ticksRemaining + 1), 0));
+        }
+    }
+
+    /**
+     * Turns the villager into a zombie villager the same way a zombie kill does in vanilla (Zombie.killedEntity):
+     * the zombie villager keeps profession, level, trades, trading xp, gossip, name and persistence, so a later
+     * cure brings the old trades back. If the conversion fails, the villager dies instead.
+     */
+    private static void convertToZombieVillager(ServerLevel level, Villager villager) {
+        ZombieVillager zombieVillager = villager.convertTo(EntityType.ZOMBIE_VILLAGER, ConversionParams.single(villager, true, true), zombie -> {
+            zombie.finalizeSpawn(level, level.getCurrentDifficultyAt(zombie.blockPosition()), EntitySpawnReason.CONVERSION,
+                    new Zombie.ZombieGroupData(false, true));
+            zombie.setVillagerData(villager.getVillagerData());
+            zombie.setGossips(villager.getGossips().copy());
+            zombie.setTradeOffers(villager.getOffers().copy());
+            zombie.setVillagerXp(villager.getVillagerXp());
+            if (!villager.isSilent()) {
+                level.levelEvent(null, 1026, villager.blockPosition(), 0); // zombie infect sound
+            }
+        });
+        if (zombieVillager == null) {
+            villager.kill(level);
         }
     }
 
