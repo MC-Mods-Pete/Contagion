@@ -28,16 +28,10 @@ public class ClientEvents {
 
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
-        if (event.getEntity().level().isClientSide()) {
-            Minecraft mc = Minecraft.getInstance();
-            assert mc.level != null;
-            if (mc.level.isClientSide()) {
-                assert mc.player != null;
-                ProtectionHudOverlay.infectionProtection = getEffectiveInfectProtection(mc.player);
-                if (ProtectionHudOverlay.infectionProtection != ProtectionHudOverlay.cachedInfectionProtection) {
-                    ProtectionHudOverlay.cachedInfectionProtection = ProtectionHudOverlay.infectionProtection;
-                }
-            }
+        Minecraft mc = Minecraft.getInstance();
+        // the client ticks other players too, only the own one matters for the HUD
+        if (event.getEntity().level().isClientSide() && mc.player != null && event.getEntity() == mc.player) {
+            ProtectionHudOverlay.infectionProtection = getEffectiveInfectProtection(mc.player);
         }
     }
 

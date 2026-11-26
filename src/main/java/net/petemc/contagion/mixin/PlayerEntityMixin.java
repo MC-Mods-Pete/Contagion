@@ -23,8 +23,6 @@ public abstract class PlayerEntityMixin implements InfectedEntity {
     private long infectionCooldown = 0;
     @Unique
     private long initialInfectionDuration = 0;
-    @Unique
-    private boolean infectious = false;
 
     @Unique
     public void contagion_setInfection(boolean infectedValue) {
@@ -76,16 +74,6 @@ public abstract class PlayerEntityMixin implements InfectedEntity {
         return initialInfectionDuration;
     }
 
-    @Unique
-    public void contagion_setInfectious(boolean infectiousValue) {
-        this.infectious = infectiousValue;
-    }
-
-    @Unique
-    public boolean contagion_isInfectious() {
-        return this.infectious;
-    }
-
     @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
     private void readAdditionalSaveData(ValueInput valueInput, CallbackInfo ci) {
         this.infected = valueInput.getBooleanOr("contagion_is_player_infected", false);
@@ -93,7 +81,6 @@ public abstract class PlayerEntityMixin implements InfectedEntity {
         this.infectionTicks = valueInput.getLongOr("contagion_infection_ticks", 0L);
         this.infectionCooldown = valueInput.getLongOr("contagion_infection_cooldown", 0L);
         this.initialInfectionDuration = valueInput.getLongOr("contagion_initial_infection_duration", 0L);
-        this.infectious = valueInput.getBooleanOr("contagion_is_infectious", false);
     }
 
     @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
@@ -103,6 +90,5 @@ public abstract class PlayerEntityMixin implements InfectedEntity {
         valueOutput.putLong("contagion_infection_ticks", this.infectionTicks);
         valueOutput.putLong("contagion_infection_cooldown", this.infectionCooldown);
         valueOutput.putLong("contagion_initial_infection_duration", this.initialInfectionDuration);
-        valueOutput.putBoolean("contagion_is_infectious", this.infectious);
     }
 }
