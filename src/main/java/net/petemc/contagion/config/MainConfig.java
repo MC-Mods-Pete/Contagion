@@ -35,6 +35,7 @@ public class MainConfig implements ConfigData
     public static boolean isAllowAirborneInfectionForVillagers() { return INSTANCE.allowAirborneInfectionForVillagers; }
     public static boolean isVillagerFleeFromInfectiousEntities() { return INSTANCE.villagerFleeFromInfectiousEntities; }
     public static boolean isAllowZombiesToSpawnInfectious() { return INSTANCE.allowZombiesToSpawnInfectious; }
+    public static boolean isMutantsZombiesModCompat() { return INSTANCE.mutantsZombiesModCompat; }
     public static int getChanceForZombieToSpawnInfectious() { return INSTANCE.chanceForZombieToSpawnInfectious; }
     public static int getAirborneInfectionRadius() { return INSTANCE.airborneInfectionRadius; }
     public static int getAirborneMaxChance() { return INSTANCE.airborneMaxChance; }
@@ -164,6 +165,10 @@ public class MainConfig implements ConfigData
     @ConfigEntry.Gui.Tooltip()
     @Comment("If true, Zombies will spawn with the infectious effect (as Spreaders)")
     private boolean allowZombiesToSpawnInfectious = false;
+
+    @ConfigEntry.Gui.Tooltip()
+    @Comment("If true, zombie mobs from Mutant Zombies Mod can give the player the Contagion infection")
+    private boolean mutantsZombiesModCompat = true;
 
     @ConfigEntry.Gui.Tooltip()
     @Comment("Chance (X in 1000) for a Zombie to spawn with the infectious effect (as Spreaders) | default: 155 | range: 1 - 1000")

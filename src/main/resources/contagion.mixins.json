@@ -7,6 +7,7 @@
 		"GoldenAppleCureMixin",
 		"InfectedPlayerAttackMixin",
 		"IronGolemEntityMixin",
+		"MobMixin",
 		"MilkBucketMixin",
 		"PlayerEntityMixin",
 		"RemoveStatusEffectMixin",
