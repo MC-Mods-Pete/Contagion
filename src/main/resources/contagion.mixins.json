@@ -6,6 +6,7 @@
 	"mixins": [
 		"InfectedPlayerAttackMixin",
 		"IronGolemEntityMixin",
+		"MobMixin",
 		"MilkBucketMixin",
 		"PlayerEntityMixin",
         "VillagerEntityMixin",
