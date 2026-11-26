@@ -4,17 +4,20 @@ import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.monster.Zoglin;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.monster.zombie.ZombieVillager;
@@ -24,6 +27,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
@@ -39,6 +43,11 @@ import java.util.UUID;
  * Tests of one batch run at the same time, config overrides are set per batch.
  */
 public class ContagionGameTests {
+    /**
+     * Relative height to stand on the platform. The structure is placed one block above the structure block,
+     * which is the origin of relative positions, so the stone floor is at relative y = 1.
+     */
+    private static final double FLOOR_TOP = 2;
     private static final String CORE = "contagion_core";
     private static final String OPTIONS = "contagion_options";
     private static final String AIRBORNE = "contagion_airborne";
@@ -60,6 +69,7 @@ public class ContagionGameTests {
         TestConfig.set("allowPlayersToInfectVillagers", false);
         TestConfig.set("allowZombiesToInfectVillagers", false);
         TestConfig.set("enableAirborneInfection", false);
+        TestConfig.set("villagerFleeFromInfectiousEntities", true);
     }
 
     @BatchSetup(CORE)
@@ -138,7 +148,7 @@ public class ContagionGameTests {
         helper.onEachTick(() -> {
             if (!player.isRemoved()) player.doTick();
         });
-        Vec3 pos = helper.absoluteVec(new Vec3(x, 1, z));
+        Vec3 pos = helper.absoluteVec(new Vec3(x, FLOOR_TOP, z));
         player.snapTo(pos.x, pos.y, pos.z, 0, 0);
         return player;
     }
@@ -149,7 +159,7 @@ public class ContagionGameTests {
     }
 
     private static <T extends Mob> T spawnStill(GameTestHelper helper, EntityType<T> type, double x, double z) {
-        T mob = helper.spawn(type, new Vec3(x, 1, z));
+        T mob = helper.spawn(type, new Vec3(x, FLOOR_TOP, z));
         mob.setNoAi(true);
         return mob;
     }
@@ -451,6 +461,74 @@ public class ContagionGameTests {
             check(!target.hasEffect(ContagionEffects.INFECTION), "creative player infected by an attack");
             finish(helper, attacker, target);
         });
+    }
+
+    // ---------------------------------------------------------------- villagers
+
+    // ISSUE-005: the conversion must keep trades, trading xp and name like the vanilla zombie conversion
+    @ContagionGameTest(batch = CORE, timeoutTicks = 100)
+    public static void zombieVillagerKeepsTradesXpAndName(GameTestHelper helper) {
+        Villager villager = spawnStill(helper, EntityType.VILLAGER, 2.5, 2.5);
+        villager.setVillagerData(villager.getVillagerData().withProfession(helper.getLevel().registryAccess(), VillagerProfession.FARMER));
+        villager.setVillagerXp(10);
+        villager.setCustomName(Component.literal("Bob"));
+        check(!villager.getOffers().isEmpty(), "test villager has no trades");
+        villager.addEffect(new MobEffectInstance(ContagionEffects.INFECTION, 40));
+        helper.succeedWhen(() -> {
+            helper.assertEntityNotPresent(EntityType.VILLAGER);
+            helper.assertEntityPresent(EntityType.ZOMBIE_VILLAGER);
+            ZombieVillager zombie = helper.getLevel().getEntitiesOfClass(ZombieVillager.class, villager.getBoundingBox().inflate(4)).get(0);
+            TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+            zombie.saveWithoutId(output);
+            CompoundTag tag = output.buildResult();
+            check(tag.getIntOr("Xp", -1) == 10, "trading xp not kept: " + tag.getIntOr("Xp", -1));
+            check(tag.contains("Offers"), "trades not kept");
+            check(zombie.hasCustomName() && "Bob".equals(zombie.getCustomName().getString()), "name not kept");
+            check(!zombie.removeWhenFarAway(1000), "zombie villager of a traded villager would despawn");
+            zombie.discard();
+        });
+    }
+
+    // ISSUE-004: villagers must flee from the infectious entity itself (not from themselves)
+    @ContagionGameTest(batch = CORE, timeoutTicks = 100)
+    public static void villagerSeesInfectiousVillagerAsHostile(GameTestHelper helper) {
+        Villager infectious = spawnStill(helper, EntityType.VILLAGER, 2.5, 2.5);
+        infectious.addEffect(new MobEffectInstance(ContagionEffects.INFECTIOUS, 1000));
+        Villager healthy = helper.spawn(EntityType.VILLAGER, new Vec3(4.5, FLOOR_TOP, 4.5));
+        helper.succeedWhen(() -> {
+            check(healthy.getBrain().getMemory(MemoryModuleType.NEAREST_HOSTILE).orElse(null) == infectious,
+                    "healthy villager does not see the infectious villager as hostile");
+            healthy.discard();
+            infectious.discard();
+        });
+    }
+
+    @ContagionGameTest(batch = CORE, timeoutTicks = 120)
+    public static void infectiousVillagerDoesNotFleeFromItself(GameTestHelper helper) {
+        Villager villager = helper.spawn(EntityType.VILLAGER, new Vec3(3.5, FLOOR_TOP, 3.5));
+        villager.addEffect(new MobEffectInstance(ContagionEffects.INFECTIOUS, 1000));
+        helper.onEachTick(() -> {
+            if (!villager.isRemoved() && villager.getBrain().getMemory(MemoryModuleType.NEAREST_HOSTILE).orElse(null) == villager) {
+                throw new GameTestAssertException(Component.literal("infectious villager is its own hostile"), 0);
+            }
+        });
+        helper.runAtTickTime(100, () -> {
+            villager.discard();
+            helper.succeed();
+        });
+    }
+
+    // ISSUE-014: immunity must protect villagers from zombie infection too
+    @ContagionGameTest(batch = OPTIONS)
+    public static void immunityBlocksZombieInfectionOfVillager(GameTestHelper helper) {
+        Villager villager = spawnStill(helper, EntityType.VILLAGER, 2.5, 2.5);
+        villager.addEffect(new MobEffectInstance(ContagionEffects.IMMUNITY, 200));
+        Zombie zombie = spawnStill(helper, EntityType.ZOMBIE, 3.5, 2.5);
+        check(zombie.doHurtTarget(helper.getLevel(), villager), "zombie hit did not land");
+        // checked right away: the immunity effect would also cure it one tick later
+        check(!villager.hasEffect(ContagionEffects.INFECTION), "immune villager got infected");
+        villager.discard();
+        helper.succeed();
     }
 
     // ---------------------------------------------------------------- infection chance
