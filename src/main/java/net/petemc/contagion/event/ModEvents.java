@@ -12,15 +12,14 @@ import net.neoforged.neoforge.event.brewing.RegisterBrewingRecipesEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingUseTotemEvent;
 import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
 import net.petemc.contagion.Contagion;
 import net.petemc.contagion.casts.InfectedEntity;
 import net.petemc.contagion.config.MainConfig;
 import net.petemc.contagion.damage_type.ContagionDamageTypes;
 import net.petemc.contagion.effect.ContagionInfectionEffect;
 import net.petemc.contagion.item.ContagionItems;
-import net.petemc.contagion.network.ProtectionHUDInfoNetworkPayload;
 import net.petemc.contagion.potion.ContagionPotions;
+import net.petemc.contagion.network.ContagionNetworkMessages;
 
 @EventBusSubscriber (modid = Contagion.MOD_ID)
 public class ModEvents {
@@ -28,7 +27,7 @@ public class ModEvents {
     public static void onPlayerJoinWorld(EntityJoinLevelEvent event) {
         if(!event.getLevel().isClientSide()) {
             if(event.getEntity() instanceof ServerPlayer player) {
-                PacketDistributor.sendToPlayer(player, new ProtectionHUDInfoNetworkPayload(MainConfig.getBaseInfectionChance(), MainConfig.getMinimumInfectionChance(), MainConfig.isArmorLowersInfectionChance()));
+                ContagionNetworkMessages.sendHudInfo(player);
             }
         }
     }
