@@ -430,6 +430,36 @@ public class ContagionGameTests {
         });
     }
 
+    // ISSUE-003: an infected player only spreads the infection with a hit that actually lands
+    @GameTest(templateName = TEMPLATE, batchId = OPTIONS)
+    public static void infectedPlayerDoesNotInfectWithPvpDisabled(TestContext helper) {
+        ServerPlayerEntity attacker = survivalPlayer(helper, 2.5, 2.5);
+        ServerPlayerEntity target = survivalPlayer(helper, 3.5, 2.5);
+        attacker.addStatusEffect(new StatusEffectInstance(ContagionEffects.INFECTION, 400));
+        helper.waitAndRun(2, () -> {
+            helper.getWorld().getServer().setPvpEnabled(false);
+            try {
+                attacker.attack(target);
+            } finally {
+                helper.getWorld().getServer().setPvpEnabled(true);
+            }
+            check(!target.hasStatusEffect(ContagionEffects.INFECTION), "player infected although PvP is disabled");
+            finish(helper, attacker, target);
+        });
+    }
+
+    @GameTest(templateName = TEMPLATE, batchId = OPTIONS)
+    public static void infectedPlayerDoesNotInfectCreativePlayer(TestContext helper) {
+        ServerPlayerEntity attacker = survivalPlayer(helper, 2.5, 2.5);
+        ServerPlayerEntity target = testPlayer(helper, 3.5, 2.5, GameMode.CREATIVE);
+        attacker.addStatusEffect(new StatusEffectInstance(ContagionEffects.INFECTION, 400));
+        helper.waitAndRun(2, () -> {
+            attacker.attack(target);
+            check(!target.hasStatusEffect(ContagionEffects.INFECTION), "creative player infected by an attack");
+            finish(helper, attacker, target);
+        });
+    }
+
     // ---------------------------------------------------------------- infection chance
 
     @GameTest(templateName = TEMPLATE, batchId = CORE)

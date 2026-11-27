@@ -15,13 +15,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * When an infected player attacks another player or a Villager, there is a chance to spread
- * the infection (same chance as a zombie hit).
+ * the infection (same chance as a zombie hit). Only hits that land count: no infection with PvP
+ * disabled, against creative players or when another mod cancels the attack.
  * Can be disabled via the config options "allowPlayersToInfectPlayers" and "allowPlayersToInfectVillagers".
  */
 @Mixin(PlayerEntity.class)
 public class InfectedPlayerAttackMixin {
 
-    @Inject(method = "attack", at = @At("RETURN"))
+    /** Runs only after a hit that landed (vanilla calls onAttacking only when damage() returned true). */
+    @Inject(method = "attack", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/PlayerEntity;onAttacking(Lnet/minecraft/entity/Entity;)V", shift = At.Shift.BEFORE))
     public void attack(Entity target, CallbackInfo ci) {
         PlayerEntity attacker = (PlayerEntity) (Object) this;
 
