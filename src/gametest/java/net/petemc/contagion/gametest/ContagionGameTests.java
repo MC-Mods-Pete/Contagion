@@ -28,13 +28,18 @@ import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.village.VillagerProfession;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.potion.PotionUtil;
+import net.minecraft.potion.Potions;
 import net.minecraft.world.GameMode;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.recipe.BrewingRecipeRegistry;
 import net.petemc.contagion.Contagion;
 import net.petemc.contagion.casts.InfectedEntity;
 import net.petemc.contagion.damage_type.ContagionDamageTypes;
 import net.petemc.contagion.effect.ContagionEffects;
 import net.petemc.contagion.infection.InfectionHelper;
+import net.petemc.contagion.item.ContagionItems;
+import net.petemc.contagion.potion.ContagionPotions;
 
 import java.lang.reflect.Field;
 import java.util.UUID;
@@ -338,6 +343,17 @@ public class ContagionGameTests {
     }
 
     // ---------------------------------------------------------------- cures
+
+    @GameTest(templateName = TEMPLATE, batchId = CORE)
+    public static void curePotionCanBeBrewed(TestContext helper) {
+        ItemStack awkward = PotionUtil.setPotion(new ItemStack(Items.POTION), Potions.AWKWARD);
+        ItemStack cure = BrewingRecipeRegistry.craft(new ItemStack(ContagionItems.GOLD_STREAKED_FLESH), awkward);
+        check(PotionUtil.getPotion(cure) == ContagionPotions.CURE_POTION, "awkward potion + gold streaked flesh does not brew the cure potion");
+        ItemStack longCure = BrewingRecipeRegistry.craft(new ItemStack(Items.REDSTONE), cure);
+        check(PotionUtil.getPotion(longCure) == ContagionPotions.LONG_CURE_POTION, "cure potion + redstone does not brew the long cure potion");
+        helper.complete();
+    }
+
 
     @GameTest(templateName = TEMPLATE, batchId = CORE)
     public static void immunityCuresInfection(TestContext helper) {
