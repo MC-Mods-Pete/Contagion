@@ -1,0 +1,18 @@
+{
+	"schemaVersion": 1,
+	"id": "contagion-gametest",
+	"version": "1.0.0",
+	"name": "Contagion GameTests",
+	"description": "Headless tests for Contagion (dev only, not part of the released jar).",
+	"license": "All Rights Reserved",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-gametest": [
+			"net.petemc.contagion.gametest.ContagionGameTests"
+		]
+	},
+	"depends": {
+		"contagion": "*",
+		"fabric-gametest-api-v1": "*"
+	}
+}
