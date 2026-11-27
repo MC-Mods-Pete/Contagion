@@ -1,23 +1,27 @@
 package net.petemc.contagion;
 
 import net.fabricmc.api.ClientModInitializer;
+import me.shedaniel.autoconfig.AutoConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.server.integrated.IntegratedServer;
+import net.minecraft.util.ActionResult;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
 import net.petemc.contagion.infection.InfectionHelper;
 import net.petemc.contagion.config.MainConfig;
 import net.petemc.contagion.effect.ContagionEffects;
+import net.petemc.contagion.network.ContagionNetworkMessages;
 import net.petemc.contagion.network.NetworkPayloads;
 import org.jetbrains.annotations.NotNull;
 
 public class ContagionClient implements ClientModInitializer, HudRenderCallback {
-    private int cachedInfectionProtection = -1;
     private int infectionProtection = -1;
 
     private int receivedBaseInfectionChance = -1;
@@ -26,17 +30,22 @@ public class ContagionClient implements ClientModInitializer, HudRenderCallback 
 
     @Override
     public void onInitializeClient() {
+        // registered once; before, the callback was added again with every change of the protection value
+        HudRenderCallback.EVENT.register(this);
         ClientTickEvents.START_CLIENT_TICK.register(client -> {
-            if (receivedBaseInfectionChance != -1) {
-                if (client.player != null) {
-                    infectionProtection = getEffectiveInfectProtection(client.player);
-                    if (infectionProtection != cachedInfectionProtection) {
-                        cachedInfectionProtection = infectionProtection;
-                        MinecraftClient.getInstance().getFramebuffer().beginWrite(false);
-                        HudRenderCallback.EVENT.register(this);
-                    }
-                }
+            if (receivedBaseInfectionChance != -1 && client.player != null) {
+                infectionProtection = getEffectiveInfectProtection(client.player);
             }
+        });
+        // forget the values of the last server: on a server without Contagion the HUD stays hidden
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> resetHudInfo());
+        // the HUD of connected players shows the protection with the old values otherwise (config changed in Mod Menu)
+        AutoConfig.getConfigHolder(MainConfig.class).registerSaveListener((holder, config) -> {
+            IntegratedServer server = MinecraftClient.getInstance().getServer();
+            if (server != null) {
+                server.execute(() -> ContagionNetworkMessages.sendHudInfoToAllPlayers(server));
+            }
+            return ActionResult.PASS;
         });
 
         assert NetworkPayloads.HUD_DATA_PACKET_ID != null;
@@ -51,9 +60,16 @@ public class ContagionClient implements ClientModInitializer, HudRenderCallback 
         });
     }
 
+    private void resetHudInfo() {
+        infectionProtection = -1;
+        receivedBaseInfectionChance = -1;
+        receivedMinimumInfectionChance = -1;
+        receivedArmorLowersInfectionChance = false;
+    }
+
     @Override
     public void onHudRender(DrawContext drawContext, float tickDelta) {
-        if (MainConfig.isDisplayCurrentInfectionProtection()) {
+        if (MainConfig.isDisplayCurrentInfectionProtection() && receivedBaseInfectionChance != -1) {
             MinecraftClient mcClient = MinecraftClient.getInstance();
             assert mcClient.player != null;
             if (!mcClient.player.isSpectator()) {

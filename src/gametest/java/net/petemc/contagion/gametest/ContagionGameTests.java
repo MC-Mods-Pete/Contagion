@@ -18,7 +18,10 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.util.Hand;
 import net.minecraft.entity.effect.StatusEffectInstance;
+import me.shedaniel.autoconfig.annotation.ConfigEntry;
 import net.minecraft.entity.EntityType;
+import net.minecraft.network.PacketByteBuf;
+import net.minecraft.network.packet.s2c.play.CustomPayloadS2CPacket;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.ai.brain.MemoryModuleType;
 import net.minecraft.entity.mob.ZoglinEntity;
@@ -35,14 +38,19 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.recipe.BrewingRecipeRegistry;
 import net.petemc.contagion.Contagion;
 import net.petemc.contagion.casts.InfectedEntity;
+import net.petemc.contagion.config.MainConfig;
 import net.petemc.contagion.damage_type.ContagionDamageTypes;
 import net.petemc.contagion.effect.ContagionEffects;
+import net.petemc.contagion.network.ContagionNetworkMessages;
+import net.petemc.contagion.network.NetworkPayloads;
 import net.petemc.contagion.infection.InfectionHelper;
 import net.petemc.contagion.item.ContagionItems;
 import net.petemc.contagion.potion.ContagionPotions;
 
 import java.lang.reflect.Field;
+import java.util.Map;
 import java.util.UUID;
+import java.util.WeakHashMap;
 
 /**
  * Headless tests for the core mechanics (run with {@code mcgradle runGameTestServer}).
@@ -60,6 +68,9 @@ public class ContagionGameTests {
     private static final String AIRBORNE = "contagion_airborne";
     private static final String AIRBORNE_VILLAGERS = "contagion_airborne_villagers";
     private static final String NO_TOTEM = "contagion_no_totem";
+    private static final String HUD_SYNC = "contagion_hud_sync";
+    /** Network channel of each test player, to look at the packets the server sends. */
+    private static final Map<ServerPlayerEntity, EmbeddedChannel> CHANNELS = new WeakHashMap<>();
 
     // ---------------------------------------------------------------- batch setup
 
@@ -142,6 +153,17 @@ public class ContagionGameTests {
         TestConfig.restore();
     }
 
+    /** Own batch, like the other loaders (there the simulated reload reads all values from the config file again). */
+    @BeforeBatch(batchId = HUD_SYNC)
+    public static void beforeHudSync(ServerWorld level) {
+        commonSetup(level);
+    }
+
+    @AfterBatch(batchId = HUD_SYNC)
+    public static void afterHudSync(ServerWorld level) {
+        TestConfig.restore();
+    }
+
     // ---------------------------------------------------------------- helpers
 
     /**
@@ -158,7 +180,8 @@ public class ContagionGameTests {
         ServerWorld level = helper.getWorld();
         ServerPlayerEntity player = new ServerPlayerEntity(level.getServer(), level, new GameProfile(UUID.randomUUID(), "test-player"));
         ClientConnection connection = new ClientConnection(NetworkSide.SERVERBOUND);
-        new EmbeddedChannel(connection); // fires channelActive, which sets the connection's channel
+        EmbeddedChannel channel = new EmbeddedChannel(connection); // fires channelActive, which sets the connection's channel
+        CHANNELS.put(player, channel);
         level.getServer().getPlayerManager().onPlayerConnect(connection, player);
         player.changeGameMode(gameType);
         clearSpawnProtection(player);
@@ -241,6 +264,54 @@ public class ContagionGameTests {
             check(!player.hasStatusEffect(ContagionEffects.INFECTION), "immune player got infected");
             finish(helper, player);
         });
+    }
+
+    // ---------------------------------------------------------------- HUD
+
+    @GameTest(templateName = TEMPLATE, batchId = CORE)
+    public static void hudOffsetMayBeNegative(TestContext helper) {
+        // Cloth Config: no bounds on the deltas (MainConfig.init does not check them either)
+        for (String key : new String[]{"deltaX", "deltaY"}) {
+            try {
+                check(!MainConfig.class.getDeclaredField(key).isAnnotationPresent(ConfigEntry.BoundedDiscrete.class), key + " is bounded");
+            } catch (NoSuchFieldException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        helper.complete();
+    }
+
+    @GameTest(templateName = TEMPLATE, batchId = HUD_SYNC)
+    public static void hudInfoIsResentAfterServerConfigReload(TestContext helper) {
+        ServerPlayerEntity player = survivalPlayer(helper, 2.5, 2.5);
+        EmbeddedChannel channel = CHANNELS.get(player);
+        helper.waitAndRun(2, () -> {
+            check(hudPacket(channel) != null, "no HUD values sent on join");
+            // what the config save listener (Mod Menu) does on the integrated server
+            ContagionNetworkMessages.sendHudInfoToAllPlayers(helper.getWorld().getServer());
+        });
+        helper.waitAndRun(4, () -> {
+            PacketByteBuf data = hudPacket(channel);
+            check(data != null, "HUD values not sent again after the config was changed");
+            int base = data.readInt();
+            int min = data.readInt();
+            boolean armor = data.readBoolean();
+            check(base == MainConfig.getBaseInfectionChance() && min == MainConfig.getMinimumInfectionChance()
+                    && armor == MainConfig.isArmorLowersInfectionChance(), "wrong values sent: " + base + ", " + min + ", " + armor);
+            finish(helper, player);
+        });
+    }
+
+    /** Takes all packets the server sent to the player so far and returns the data of the last HUD packet. */
+    private static PacketByteBuf hudPacket(EmbeddedChannel channel) {
+        PacketByteBuf last = null;
+        Object msg;
+        while ((msg = channel.readOutbound()) != null) {
+            if (msg instanceof CustomPayloadS2CPacket packet && packet.getChannel().equals(NetworkPayloads.HUD_DATA_PACKET_ID)) {
+                last = new PacketByteBuf(packet.getData().copy());
+            }
+        }
+        return last;
     }
 
     // ---------------------------------------------------------------- course of the infection
