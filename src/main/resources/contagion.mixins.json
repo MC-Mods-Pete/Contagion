@@ -11,6 +11,7 @@
 		"MobMixin",
 		"PlayerEntityMixin",
 		"RemoveStatusEffectMixin",
+		"TotemMixin",
 		"VillagerEntityMixin",
 		"VillagerHostilesSensorMixin",
 		"ZombieEntityMixin",

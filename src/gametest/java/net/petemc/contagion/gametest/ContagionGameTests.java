@@ -2,6 +2,7 @@ package net.petemc.contagion.gametest;
 
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.test.AfterBatch;
 import net.minecraft.test.BeforeBatch;
 import net.minecraft.test.GameTest;
@@ -16,6 +17,7 @@ import net.minecraft.server.network.ConnectedClientData;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.world.Difficulty;
+import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.util.Hand;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.EntityType;
@@ -32,6 +34,7 @@ import net.minecraft.world.GameMode;
 import net.minecraft.util.math.Vec3d;
 import net.petemc.contagion.Contagion;
 import net.petemc.contagion.casts.InfectedEntity;
+import net.petemc.contagion.damage_type.ContagionDamageTypes;
 import net.petemc.contagion.effect.ContagionEffects;
 import net.petemc.contagion.infection.InfectionHelper;
 
@@ -53,6 +56,7 @@ public class ContagionGameTests {
     private static final String OPTIONS = "contagion_options";
     private static final String AIRBORNE = "contagion_airborne";
     private static final String AIRBORNE_VILLAGERS = "contagion_airborne_villagers";
+    private static final String NO_TOTEM = "contagion_no_totem";
 
     // ---------------------------------------------------------------- batch setup
 
@@ -124,6 +128,17 @@ public class ContagionGameTests {
         TestConfig.restore();
     }
 
+    @BeforeBatch(batchId = NO_TOTEM)
+    public static void beforeNoTotem(ServerWorld level) {
+        commonSetup(level);
+        TestConfig.set("totemPreventsDyingFromInfection", false);
+    }
+
+    @AfterBatch(batchId = NO_TOTEM)
+    public static void afterNoTotem(ServerWorld level) {
+        TestConfig.restore();
+    }
+
     // ---------------------------------------------------------------- helpers
 
     /**
@@ -172,6 +187,11 @@ public class ContagionGameTests {
 
     private static InfectedEntity infected(Object entity) {
         return (InfectedEntity) entity;
+    }
+
+    private static boolean killedByInfection(ServerPlayerEntity player) {
+        DamageSource source = player.getRecentDamageSource();
+        return source != null && source.isOf(ContagionDamageTypes.INFECTION);
     }
 
     private static void check(boolean condition, String message) {
@@ -229,6 +249,7 @@ public class ContagionGameTests {
         helper.addInstantFinalTask(() -> {
             check(player.isDead(), "player still alive after the infection timer ran out");
             check(infected(player).contagion_playerDiedFromInfection(), "died-from-infection flag not set");
+            check(killedByInfection(player), "player did not die from the infection damage type");
             player.discard();
         });
     }
@@ -242,7 +263,25 @@ public class ContagionGameTests {
             check(player.isAlive(), "player died although holding a totem");
             check(player.getMainHandStack().isEmpty(), "totem was not used");
             check(!player.hasStatusEffect(ContagionEffects.INFECTION), "infection still active after the totem");
+            // a later death from another cause must not count as death by infection
+            check(!infected(player).contagion_playerDiedFromInfection(), "died-from-infection flag set although the totem saved the player");
             finish(helper, player);
+        });
+    }
+
+    @GameTest(templateName = TEMPLATE, batchId = NO_TOTEM, tickLimit = 100)
+    public static void totemDoesNotSaveWhenDisabled(TestContext helper) {
+        ServerPlayerEntity player = survivalPlayer(helper, 2.5, 2.5);
+        player.setStackInHand(Hand.MAIN_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+        player.addStatusEffect(new StatusEffectInstance(ContagionEffects.INFECTION, 40));
+        helper.addInstantFinalTask(() -> {
+            check(player.isDead(), "totem saved the player although totemPreventsDyingFromInfection is off");
+            // not used up: dropped with the rest of the inventory
+            helper.expectItemAt(Items.TOTEM_OF_UNDYING, new BlockPos(2, 2, 2), 4);
+            check(infected(player).contagion_playerDiedFromInfection(), "died-from-infection flag not set");
+            // death message "died from the Infection" instead of the generic "was killed"
+            check(killedByInfection(player), "player did not die from the infection damage type");
+            player.discard();
         });
     }
 
