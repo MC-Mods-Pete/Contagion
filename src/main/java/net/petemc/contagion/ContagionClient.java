@@ -10,6 +10,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
+import net.petemc.contagion.infection.InfectionHelper;
 import net.petemc.contagion.config.MainConfig;
 import net.petemc.contagion.effect.ContagionEffects;
 import net.petemc.contagion.network.NetworkPayloads;
@@ -81,21 +82,10 @@ public class ContagionClient implements ClientModInitializer, HudRenderCallback 
     }
 
     private int getEffectiveInfectProtection(@NotNull ClientPlayerEntity clientPlayerEntity) {
-        int effectInfectProtection;
-        if (receivedBaseInfectionChance > 100) {
-            effectInfectProtection = 0;
-        } else {
-            effectInfectProtection = 100 - receivedBaseInfectionChance;
-        }
-        if (receivedArmorLowersInfectionChance) {
-            effectInfectProtection = effectInfectProtection + (clientPlayerEntity.getArmor() * 3);
-        }
-        if (effectInfectProtection > (100 - receivedMinimumInfectionChance)) {
-            effectInfectProtection = 100 - receivedMinimumInfectionChance;
-        }
         if (clientPlayerEntity.hasStatusEffect(ContagionEffects.IMMUNITY)) {
-            effectInfectProtection = 100;
+            return 100;
         }
-        return effectInfectProtection;
+        return InfectionHelper.protection(receivedBaseInfectionChance, receivedMinimumInfectionChance,
+                receivedArmorLowersInfectionChance, clientPlayerEntity.getArmor());
     }
 }
