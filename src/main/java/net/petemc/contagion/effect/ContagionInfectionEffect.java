@@ -10,7 +10,6 @@ import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.mob.ZombieEntity;
 import net.minecraft.entity.mob.ZombieVillagerEntity;
 import net.minecraft.entity.passive.VillagerEntity;
-import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.MathHelper;
@@ -123,29 +122,18 @@ public class ContagionInfectionEffect extends StatusEffect {
                     }
 
                     if (!villagerConverting) {
-                        // Normal death path for non-Villagers (e.g. players etc) -- keep totem logic intact.
-                        if (MainConfig.isTotemPreventsDyingFromInfection()) {
-                            if (!(pLivingEntity.getMainHandStack().isOf(Items.TOTEM_OF_UNDYING) || pLivingEntity.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING))) {
-                                infectedEntity.contagion_setPlayerDiedFromInfection(true);
-                                removeInfectionEffects(pLivingEntity, infectedEntity);
-                            }
-                            pLivingEntity.setHealth(1.0f);
-                            pLivingEntity.damage(ContagionDamageTypes.of(pLivingEntity.getWorld(), ContagionDamageTypes.INFECTION), 1000.0f);
-                        } else {
-                            infectedEntity.contagion_setPlayerDiedFromInfection(true);
-                            removeInfectionEffects(pLivingEntity, infectedEntity);
-                            pLivingEntity.kill();
-                        }
+                        // Set before the hit: mods like Zombified Player read the flag when the entity dies.
+                        // A totem that saves the entity clears it again (TotemMixin), with
+                        // totemPreventsDyingFromInfection off the totem is not used at all.
+                        infectedEntity.contagion_setPlayerDiedFromInfection(true);
+                        removeInfectionEffects(pLivingEntity, infectedEntity);
+                        pLivingEntity.setHealth(1.0f);
+                        pLivingEntity.damage(ContagionDamageTypes.of(pLivingEntity.getWorld(), ContagionDamageTypes.INFECTION), 1000.0f);
+                    } else if (pLivingEntity instanceof VillagerEntity originalVillager) {
+                        removeInfectionEffects(pLivingEntity, infectedEntity);
+                        convertToZombieVillager(originalVillager);
                     }
 
-                    if (villagerConverting && !infectedEntity.contagion_playerDiedFromInfection()) {
-                        if (pLivingEntity instanceof VillagerEntity originalVillager) {
-                            removeInfectionEffects(pLivingEntity, infectedEntity);
-                            convertToZombieVillager(originalVillager);
-                        }
-                    }
-
-                    infectedEntity.contagion_setPlayerDiedFromInfection(true);
                     infectedEntity.contagion_setInfection(false);
                     removeInfectionEffects(pLivingEntity, infectedEntity);
                 }
