@@ -48,15 +48,10 @@ public class ContagionClient implements ClientModInitializer, HudRenderCallback 
             return ActionResult.PASS;
         });
 
-        assert NetworkPayloads.HUD_DATA_PACKET_ID != null;
         ClientPlayNetworking.registerGlobalReceiver(NetworkPayloads.HUD_DATA_PACKET_ID, (client, handler, buf, responseSender) -> {
             receivedBaseInfectionChance = buf.readInt();
             receivedMinimumInfectionChance = buf.readInt();
             receivedArmorLowersInfectionChance = buf.readBoolean();
-
-            client.execute(() -> {
-                Contagion.LOGGER.info("Data for client HUD-received: {} {} {}:", receivedBaseInfectionChance, receivedMinimumInfectionChance, receivedArmorLowersInfectionChance);
-            });
         });
     }
 
@@ -71,8 +66,7 @@ public class ContagionClient implements ClientModInitializer, HudRenderCallback 
     public void onHudRender(DrawContext drawContext, float tickDelta) {
         if (MainConfig.isDisplayCurrentInfectionProtection() && receivedBaseInfectionChance != -1) {
             MinecraftClient mcClient = MinecraftClient.getInstance();
-            assert mcClient.player != null;
-            if (!mcClient.player.isSpectator()) {
+            if (mcClient.player != null && !mcClient.player.isSpectator()) {
                 TextRenderer textRenderer = mcClient.textRenderer;
                 MatrixStack matrixStack = drawContext.getMatrices();
 

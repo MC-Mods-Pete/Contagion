@@ -13,8 +13,6 @@ import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.random.Random;
 import net.petemc.contagion.casts.InfectedEntity;
 import net.petemc.contagion.config.MainConfig;
 import net.petemc.contagion.damage_type.ContagionDamageTypes;
@@ -82,9 +80,9 @@ public class ContagionInfectionEffect extends StatusEffect {
                 if (MainConfig.isEnableRandomSymptoms()) {
                     if ((infectedEntity.contagion_getInfectionCooldown() == 0) && (infectedEntity.contagion_getInfectionTicks() > (MainConfig.getRandomSymptomsDuration() * 20L))) {
                         if ((infectedEntity.contagion_getInfectionTicks() % 20) == 0) {
-                            int randomValue = MathHelper.nextInt(Random.create(), 1, 100);
+                            int randomValue = pLivingEntity.getRandom().nextBetween(1, 100);
                             if (randomValue > (100 - MainConfig.getRandomSymptomsChance())) {
-                                randomValue = MathHelper.nextInt(Random.create(), 1, 4);
+                                randomValue = pLivingEntity.getRandom().nextBetween(1, 4);
                                 switch (randomValue) {
                                     case 1:
                                         if (!MainConfig.isInfiniteWeaknessAndSlowness()) {
