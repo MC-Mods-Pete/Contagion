@@ -13,12 +13,14 @@ public class ContagionEffects {
     public static RegistryEntry<StatusEffect> RESET_INFECTION;
     public static RegistryEntry<StatusEffect> IMMUNITY;
     public static RegistryEntry<StatusEffect> INFECTIOUS;
+    public static RegistryEntry<StatusEffect> AEROSOL_PROTECTION;
 
     public static void registerEffects() {
         INFECTION = registerContagionEffect("infection", new ContagionInfectionEffect(StatusEffectCategory.HARMFUL, 5592405));
         RESET_INFECTION = registerContagionEffect("reset_infection", new ContagionResetInfectionEffect(StatusEffectCategory.BENEFICIAL, 16755200));
         IMMUNITY = registerContagionEffect("immunity", new ContagionImmunityEffect(StatusEffectCategory.BENEFICIAL, 0x651b74));
         INFECTIOUS = registerContagionEffect("infectious", new ContagionInfectiousEffect(StatusEffectCategory.HARMFUL, 0xAA0000));
+        AEROSOL_PROTECTION = registerContagionEffect("aerosol_protection", new ContagionAerosolProtectionEffect(StatusEffectCategory.BENEFICIAL, 0x87CEEB));
     }
 
     private static RegistryEntry<StatusEffect> registerContagionEffect(String name, StatusEffect statusEffect) {

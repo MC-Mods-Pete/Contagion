@@ -12,6 +12,7 @@ import net.petemc.contagion.Contagion;
 import net.petemc.contagion.casts.InfectedEntity;
 import net.petemc.contagion.config.MainConfig;
 import net.petemc.contagion.effect.ContagionEffects;
+import net.petemc.contagion.util.ModCompatibility;
 import net.petemc.contagion.effect.ContagionInfectionEffect;
 
 public class AerosolTransmissionEvent {
@@ -29,7 +30,7 @@ public class AerosolTransmissionEvent {
 
         if ((tickCount + entityId) % TICK_INTERVAL != 0) return;
 
-        if (!(source instanceof InfectedEntity || source instanceof ZombieEntity)) {
+        if (!(source instanceof InfectedEntity || source instanceof ZombieEntity || ModCompatibility.isMobHasMutantsAndZombiesZombieId(source))) {
             return;
         }
 
@@ -72,6 +73,7 @@ public class AerosolTransmissionEvent {
 
             if (target.hasStatusEffect(ContagionEffects.INFECTION)) continue;
             if (target.hasStatusEffect(ContagionEffects.IMMUNITY)) continue;
+            if (target.hasStatusEffect(ContagionEffects.AEROSOL_PROTECTION)) continue;
 
             float roll = serverLevel.getRandom().nextFloat();
             if (roll < prob) {
@@ -104,6 +106,7 @@ public class AerosolTransmissionEvent {
 
             if (target.hasStatusEffect(ContagionEffects.INFECTION)) continue;
             if (target.hasStatusEffect(ContagionEffects.IMMUNITY)) continue;
+            if (target.hasStatusEffect(ContagionEffects.AEROSOL_PROTECTION)) continue;
 
             float roll = serverLevel.getRandom().nextFloat();
             if (roll < prob) {

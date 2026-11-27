@@ -1,6 +1,10 @@
 package net.petemc.contagion.util;
 
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.entity.Entity;
+import net.minecraft.registry.Registries;
+import net.minecraft.util.Identifier;
+import net.petemc.contagion.config.MainConfig;
 import net.petemc.contagion.Contagion;
 
 public class ModCompatibility {
@@ -12,5 +16,17 @@ public class ModCompatibility {
 
     public static boolean undeadNightsDetected() {
         return FabricLoader.getInstance().isModLoaded("undeadnights");
+    }
+
+    /**
+     * Check if the entity is one of the zombies of Mutants and Zombies (namespace "mutantszombies").
+     */
+    public static boolean isMobHasMutantsAndZombiesZombieId(Entity entity) {
+        if (!MainConfig.isMutantsZombiesModCompat()) return false;
+        Identifier mobId = Registries.ENTITY_TYPE.getId(entity.getType());
+        String id = mobId.toString().toLowerCase();
+        boolean flag = id.contains("mutantszombies");
+        boolean flag2 = id.contains("blister") || id.contains("split") || id.contains("zombie_brute") || id.contains("mutant_zombie");
+        return flag && flag2;
     }
 }

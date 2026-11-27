@@ -8,6 +8,7 @@
 		"InfectedPlayerAttackMixin",
 		"IronGolemEntityMixin",
 		"MilkBucketMixin",
+		"MobMixin",
 		"PlayerEntityMixin",
 		"RemoveStatusEffectMixin",
 		"VillagerEntityMixin",
