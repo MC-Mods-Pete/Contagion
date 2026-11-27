@@ -4,6 +4,7 @@
 	"compatibilityLevel": "JAVA_17",
 	"mixins": [
 		"AerosolTransmissionEventMixin",
+		"FoodEffectEntryAccessor",
 		"GoldenAppleCureMixin",
 		"InfectedPlayerAttackMixin",
 		"InfectionApplicableMixin",
@@ -12,6 +13,7 @@
 		"MobMixin",
 		"PlayerEntityMixin",
 		"RemoveStatusEffectMixin",
+		"StatusEffectInstanceAccessor",
 		"TotemMixin",
 		"VillagerEntityMixin",
 		"VillagerHostilesSensorMixin",
