@@ -30,13 +30,21 @@ import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.village.VillagerProfession;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.PotionContentsComponent;
+import net.minecraft.potion.Potion;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.potion.Potions;
 import net.minecraft.world.GameMode;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.recipe.BrewingRecipeRegistry;
 import net.petemc.contagion.Contagion;
 import net.petemc.contagion.casts.InfectedEntity;
 import net.petemc.contagion.damage_type.ContagionDamageTypes;
 import net.petemc.contagion.effect.ContagionEffects;
 import net.petemc.contagion.infection.InfectionHelper;
+import net.petemc.contagion.item.ContagionItems;
+import net.petemc.contagion.potion.ContagionPotions;
 
 import java.lang.reflect.Field;
 import java.util.UUID;
@@ -340,6 +348,23 @@ public class ContagionGameTests {
     }
 
     // ---------------------------------------------------------------- cures
+
+    @GameTest(templateName = TEMPLATE, batchId = CORE)
+    public static void curePotionCanBeBrewed(TestContext helper) {
+        BrewingRecipeRegistry brewing = helper.getWorld().getBrewingRecipeRegistry();
+        ItemStack awkward = PotionContentsComponent.createStack(Items.POTION, Potions.AWKWARD);
+        ItemStack cure = brewing.craft(new ItemStack(ContagionItems.GOLD_STREAKED_FLESH), awkward);
+        check(isPotion(cure, ContagionPotions.CURE_POTION), "awkward potion + gold streaked flesh does not brew the cure potion");
+        ItemStack longCure = brewing.craft(new ItemStack(Items.REDSTONE), cure);
+        check(isPotion(longCure, ContagionPotions.LONG_CURE_POTION), "cure potion + redstone does not brew the long cure potion");
+        helper.complete();
+    }
+
+    private static boolean isPotion(ItemStack stack, RegistryEntry<Potion> potion) {
+        PotionContentsComponent contents = stack.get(DataComponentTypes.POTION_CONTENTS);
+        return contents != null && contents.matches(potion);
+    }
+
 
     @GameTest(templateName = TEMPLATE, batchId = CORE)
     public static void immunityCuresInfection(TestContext helper) {
