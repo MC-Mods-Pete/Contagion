@@ -7,7 +7,9 @@ import net.minecraft.test.BeforeBatch;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.GameTestException;
 import net.minecraft.test.TestContext;
+import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.ClientConnection;
+import net.minecraft.text.Text;
 import net.minecraft.network.NetworkSide;
 import net.minecraft.network.packet.c2s.common.SyncedClientOptions;
 import net.minecraft.server.network.ConnectedClientData;
@@ -18,6 +20,7 @@ import net.minecraft.util.Hand;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.entity.ai.brain.MemoryModuleType;
 import net.minecraft.entity.mob.ZoglinEntity;
 import net.minecraft.entity.mob.ZombieEntity;
 import net.minecraft.entity.mob.ZombieVillagerEntity;
@@ -41,6 +44,11 @@ import java.util.UUID;
  */
 public class ContagionGameTests {
     private static final String TEMPLATE = "contagion:platform";
+    /**
+     * Relative height to stand on the platform. The structure is placed one block above the structure block,
+     * which is the origin of relative positions, so the stone floor is at relative y = 1.
+     */
+    private static final double FLOOR_TOP = 2;
     private static final String CORE = "contagion_core";
     private static final String OPTIONS = "contagion_options";
     private static final String AIRBORNE = "contagion_airborne";
@@ -62,6 +70,7 @@ public class ContagionGameTests {
         TestConfig.set("allowPlayersToInfectVillagers", false);
         TestConfig.set("allowZombiesToInfectVillagers", false);
         TestConfig.set("enableAirborneInfection", false);
+        TestConfig.set("villagerFleeFromInfectiousEntities", true);
     }
 
     @BeforeBatch(batchId = CORE)
@@ -139,7 +148,7 @@ public class ContagionGameTests {
         helper.runAtEveryTick(() -> {
             if (!player.isRemoved()) player.playerTick();
         });
-        Vec3d pos = helper.getAbsolute(new Vec3d(x, 1, z));
+        Vec3d pos = helper.getAbsolute(new Vec3d(x, FLOOR_TOP, z));
         player.refreshPositionAndAngles(pos.x, pos.y, pos.z, 0, 0);
         return player;
     }
@@ -156,7 +165,7 @@ public class ContagionGameTests {
     }
 
     private static <T extends MobEntity> T spawnStill(TestContext helper, EntityType<T> type, double x, double z) {
-        T mob = helper.spawnEntity(type, new Vec3d(x, 1, z));
+        T mob = helper.spawnEntity(type, new Vec3d(x, FLOOR_TOP, z));
         mob.setAiDisabled(true);
         return mob;
     }
@@ -458,6 +467,72 @@ public class ContagionGameTests {
             check(!target.hasStatusEffect(ContagionEffects.INFECTION), "creative player infected by an attack");
             finish(helper, attacker, target);
         });
+    }
+
+    // ---------------------------------------------------------------- villagers
+
+    // ISSUE-005: the conversion must keep trades, trading xp and name like the vanilla zombie conversion
+    @GameTest(templateName = TEMPLATE, batchId = CORE, tickLimit = 100)
+    public static void zombieVillagerKeepsTradesXpAndName(TestContext helper) {
+        VillagerEntity villager = spawnStill(helper, EntityType.VILLAGER, 2.5, 2.5);
+        villager.setVillagerData(villager.getVillagerData().withProfession(VillagerProfession.FARMER));
+        villager.setExperience(10);
+        villager.setCustomName(Text.literal("Bob"));
+        check(!villager.getOffers().isEmpty(), "test villager has no trades");
+        villager.addStatusEffect(new StatusEffectInstance(ContagionEffects.INFECTION, 40));
+        helper.addInstantFinalTask(() -> {
+            helper.dontExpectEntity(EntityType.VILLAGER);
+            helper.expectEntity(EntityType.ZOMBIE_VILLAGER);
+            ZombieVillagerEntity zombie = helper.getWorld().getEntitiesByClass(ZombieVillagerEntity.class, villager.getBoundingBox().expand(4), e -> true).get(0);
+            NbtCompound tag = zombie.writeNbt(new NbtCompound());
+            check(tag.getInt("Xp") == 10, "trading xp not kept: " + tag.getInt("Xp"));
+            check(tag.contains("Offers"), "trades not kept");
+            check(zombie.hasCustomName() && "Bob".equals(zombie.getCustomName().getString()), "name not kept");
+            check(!zombie.canImmediatelyDespawn(1000), "zombie villager of a traded villager would despawn");
+            zombie.discard();
+        });
+    }
+
+    // ISSUE-004: villagers must flee from the infectious entity itself (not from themselves)
+    @GameTest(templateName = TEMPLATE, batchId = CORE, tickLimit = 100)
+    public static void villagerSeesInfectiousVillagerAsHostile(TestContext helper) {
+        VillagerEntity infectious = spawnStill(helper, EntityType.VILLAGER, 2.5, 2.5);
+        infectious.addStatusEffect(new StatusEffectInstance(ContagionEffects.INFECTIOUS, 1000));
+        VillagerEntity healthy = helper.spawnEntity(EntityType.VILLAGER, new Vec3d(4.5, FLOOR_TOP, 4.5));
+        helper.addInstantFinalTask(() -> {
+            check(healthy.getBrain().getOptionalMemory(MemoryModuleType.NEAREST_HOSTILE).orElse(null) == infectious,
+                    "healthy villager does not see the infectious villager as hostile");
+            healthy.discard();
+            infectious.discard();
+        });
+    }
+
+    @GameTest(templateName = TEMPLATE, batchId = CORE, tickLimit = 120)
+    public static void infectiousVillagerDoesNotFleeFromItself(TestContext helper) {
+        VillagerEntity villager = helper.spawnEntity(EntityType.VILLAGER, new Vec3d(3.5, FLOOR_TOP, 3.5));
+        villager.addStatusEffect(new StatusEffectInstance(ContagionEffects.INFECTIOUS, 1000));
+        helper.runAtEveryTick(() -> {
+            if (!villager.isRemoved() && villager.getBrain().getOptionalMemory(MemoryModuleType.NEAREST_HOSTILE).orElse(null) == villager) {
+                throw new GameTestException("infectious villager is its own hostile");
+            }
+        });
+        helper.runAtTick(100, () -> {
+            villager.discard();
+            helper.complete();
+        });
+    }
+
+    // ISSUE-014: immunity must protect villagers from zombie infection too
+    @GameTest(templateName = TEMPLATE, batchId = OPTIONS)
+    public static void immunityBlocksZombieInfectionOfVillager(TestContext helper) {
+        VillagerEntity villager = spawnStill(helper, EntityType.VILLAGER, 2.5, 2.5);
+        villager.addStatusEffect(new StatusEffectInstance(ContagionEffects.IMMUNITY, 200));
+        ZombieEntity zombie = spawnStill(helper, EntityType.ZOMBIE, 3.5, 2.5);
+        check(zombie.tryAttack(villager), "zombie hit did not land");
+        // checked right away: the immunity effect would also cure it one tick later
+        check(!villager.hasStatusEffect(ContagionEffects.INFECTION), "immune villager got infected");
+        villager.discard();
+        helper.complete();
     }
 
     // ---------------------------------------------------------------- infection chance

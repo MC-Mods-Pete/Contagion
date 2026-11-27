@@ -12,6 +12,7 @@
 		"PlayerEntityMixin",
 		"RemoveStatusEffectMixin",
 		"VillagerEntityMixin",
+		"VillagerHostilesSensorMixin",
 		"ZombieEntityMixin",
 		"ZoglinEntityMixin"
 	],
