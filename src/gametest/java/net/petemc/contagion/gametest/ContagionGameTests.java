@@ -269,6 +269,33 @@ public class ContagionGameTests {
         });
     }
 
+    @GameTest(templateName = TEMPLATE, batchId = CORE, tickLimit = 100)
+    public static void creativePlayerDoesNotDieFromInfection(TestContext helper) {
+        infectionEndsWithoutDeath(helper, GameMode.CREATIVE);
+    }
+
+    @GameTest(templateName = TEMPLATE, batchId = NO_TOTEM, tickLimit = 100)
+    public static void creativePlayerDoesNotDieWithTotemOptionOff(TestContext helper) {
+        infectionEndsWithoutDeath(helper, GameMode.CREATIVE);
+    }
+
+    @GameTest(templateName = TEMPLATE, batchId = CORE, tickLimit = 100)
+    public static void spectatorDoesNotDieFromInfection(TestContext helper) {
+        infectionEndsWithoutDeath(helper, GameMode.SPECTATOR);
+    }
+
+    private static void infectionEndsWithoutDeath(TestContext helper, GameMode gameType) {
+        ServerPlayerEntity player = testPlayer(helper, 2.5, 2.5, gameType);
+        player.addStatusEffect(new StatusEffectInstance(ContagionEffects.INFECTION, 40));
+        helper.runAtTick(60, () -> {
+            check(player.isAlive(), gameType + " player died from the infection");
+            check(player.getHealth() == player.getMaxHealth(), gameType + " player lost health: " + player.getHealth());
+            check(!player.hasStatusEffect(ContagionEffects.INFECTION), "infection did not end");
+            check(!infected(player).contagion_playerDiedFromInfection(), "died-from-infection flag set although the player survived");
+            finish(helper, player);
+        });
+    }
+
     @GameTest(templateName = TEMPLATE, batchId = NO_TOTEM, tickLimit = 100)
     public static void totemDoesNotSaveWhenDisabled(TestContext helper) {
         ServerPlayerEntity player = survivalPlayer(helper, 2.5, 2.5);
