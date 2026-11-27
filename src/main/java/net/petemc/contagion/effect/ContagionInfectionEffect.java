@@ -2,22 +2,24 @@ package net.petemc.contagion.effect;
 
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectCategory;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.entity.mob.ZombieEntity;
 import net.minecraft.entity.mob.ZombieVillagerEntity;
 import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.item.Items;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.random.Random;
-import net.minecraft.village.VillagerData;
 import net.petemc.contagion.casts.InfectedEntity;
 import net.petemc.contagion.config.MainConfig;
 import net.petemc.contagion.damage_type.ContagionDamageTypes;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.List;
 
 public class ContagionInfectionEffect extends StatusEffect {
     public ContagionInfectionEffect(StatusEffectCategory statusEffectCategory, int color) {
@@ -138,14 +140,8 @@ public class ContagionInfectionEffect extends StatusEffect {
 
                     if (villagerConverting && !infectedEntity.contagion_playerDiedFromInfection()) {
                         if (pLivingEntity instanceof VillagerEntity originalVillager) {
-                            VillagerData villagerData = originalVillager.getVillagerData();
-                            ZombieVillagerEntity zombie = new ZombieVillagerEntity(EntityType.ZOMBIE_VILLAGER, pLivingEntity.getWorld());
-                            zombie.setPos(originalVillager.getX(), originalVillager.getY(), originalVillager.getZ());
-                            zombie.setAttacking(true);
-                            zombie.setVillagerData(villagerData);
-                            pLivingEntity.getWorld().spawnEntity(zombie);
                             removeInfectionEffects(pLivingEntity, infectedEntity);
-                            pLivingEntity.kill();
+                            convertToZombieVillager(originalVillager);
                         }
                     }
 
@@ -168,6 +164,29 @@ public class ContagionInfectionEffect extends StatusEffect {
         if (!pLivingEntity.hasStatusEffect(ContagionEffects.INFECTIOUS) && ticksRemaining <= infectiousThreshold) {
             // Apply for exactly the remaining ticks of the infection so both expire simultaneously
             pLivingEntity.addStatusEffect(new StatusEffectInstance(ContagionEffects.INFECTIOUS, (int)(ticksRemaining + 1), 0));
+        }
+    }
+
+    /**
+     * Turns the villager into a zombie villager the same way a zombie kill does in vanilla (ZombieEntity.onKilledOther):
+     * the zombie villager keeps profession, level, trades, trading xp, gossip, name and persistence, so a later
+     * cure brings the old trades back. If the conversion fails, the villager dies instead.
+     */
+    private static void convertToZombieVillager(VillagerEntity villager) {
+        if (!(villager.getWorld() instanceof ServerWorld world)) return;
+        ZombieVillagerEntity zombieVillager = villager.convertTo(EntityType.ZOMBIE_VILLAGER, false);
+        if (zombieVillager == null) {
+            villager.kill();
+            return;
+        }
+        zombieVillager.initialize(world, world.getLocalDifficulty(zombieVillager.getBlockPos()),
+                SpawnReason.CONVERSION, new ZombieEntity.ZombieData(false, true), null);
+        zombieVillager.setVillagerData(villager.getVillagerData());
+        zombieVillager.setGossipData(villager.getGossip().serialize(NbtOps.INSTANCE));
+        zombieVillager.setOfferData(villager.getOffers().toNbt());
+        zombieVillager.setXp(villager.getExperience());
+        if (!villager.isSilent()) {
+            world.syncWorldEvent(null, 1026, villager.getBlockPos(), 0); // zombie infect sound
         }
     }
 
