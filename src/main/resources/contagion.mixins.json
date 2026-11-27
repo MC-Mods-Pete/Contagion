@@ -6,6 +6,7 @@
 		"AerosolTransmissionEventMixin",
 		"GoldenAppleCureMixin",
 		"InfectedPlayerAttackMixin",
+		"InfectionApplicableMixin",
 		"IronGolemEntityMixin",
 		"MilkBucketMixin",
 		"MobMixin",
