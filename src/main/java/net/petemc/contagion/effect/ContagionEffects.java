@@ -12,6 +12,7 @@ public class ContagionEffects {
     public static StatusEffect RESET_INFECTION;
     public static StatusEffect IMMUNITY;
     public static StatusEffect INFECTIOUS;
+    public static StatusEffect AEROSOL_PROTECTION;
 
     public static StatusEffect registerInfectionStatusEffect(String name) {
         return Registry.register(Registries.STATUS_EFFECT, new Identifier(Contagion.MOD_ID, name),
@@ -33,10 +34,16 @@ public class ContagionEffects {
                 new ContagionInfectiousEffect(StatusEffectCategory.HARMFUL, 0xAA0000));
     }
 
+    public static StatusEffect registerAerosolProtectionStatusEffect(String name) {
+        return Registry.register(Registries.STATUS_EFFECT, new Identifier(Contagion.MOD_ID, name),
+                new ContagionAerosolProtectionEffect(StatusEffectCategory.BENEFICIAL, 0x87CEEB));
+    }
+
     public static void registerEffects() {
         INFECTION = registerInfectionStatusEffect("infection");
         RESET_INFECTION = registerResetInfectionStatusEffect("reset_infection");
         IMMUNITY = registerResistanceStatusEffect("immunity");
         INFECTIOUS = registerInfectiousStatusEffect("infectious");
+        AEROSOL_PROTECTION = registerAerosolProtectionStatusEffect("aerosol_protection");
     }
 }
