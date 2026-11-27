@@ -13,6 +13,7 @@
 		"MobMixin",
 		"PlayerEntityMixin",
 		"RemoveStatusEffectMixin",
+		"StatusEffectInstanceAccessor",
 		"TotemMixin",
 		"VillagerEntityMixin",
 		"VillagerHostilesSensorMixin",
