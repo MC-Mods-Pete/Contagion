@@ -46,13 +46,14 @@ public final class InfectionHelper {
     }
 
     /**
-     * Infects a player unless already infected. With the Immunity effect the infection is prevented
-     * and the "infection prevented" sound plays instead.
+     * Infects a player unless already infected. Players in creative or spectator mode are never infected.
+     * With the Immunity effect the infection is prevented and the "infection prevented" sound plays instead.
      *
      * @return true if the player got infected
      */
     public static boolean infectPlayer(PlayerEntity target) {
-        if (target.getWorld().isClient() || target.hasStatusEffect(ContagionEffects.INFECTION)) {
+        if (target.getWorld().isClient() || target.isCreative() || target.isSpectator()
+                || target.hasStatusEffect(ContagionEffects.INFECTION)) {
             return false;
         }
         if (target.hasStatusEffect(ContagionEffects.IMMUNITY)) {

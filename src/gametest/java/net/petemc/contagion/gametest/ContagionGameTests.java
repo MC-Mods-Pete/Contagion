@@ -25,8 +25,8 @@ import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.village.VillagerProfession;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.GameMode;
+import net.minecraft.util.math.Vec3d;
 import net.petemc.contagion.Contagion;
 import net.petemc.contagion.casts.InfectedEntity;
 import net.petemc.contagion.effect.ContagionEffects;
@@ -44,6 +44,7 @@ public class ContagionGameTests {
     private static final String CORE = "contagion_core";
     private static final String OPTIONS = "contagion_options";
     private static final String AIRBORNE = "contagion_airborne";
+    private static final String AIRBORNE_VILLAGERS = "contagion_airborne_villagers";
 
     // ---------------------------------------------------------------- batch setup
 
@@ -93,10 +94,24 @@ public class ContagionGameTests {
         commonSetup(level);
         TestConfig.set("enableAirborneInfection", true);
         TestConfig.set("airborneMaxChance", 100);
+        TestConfig.set("allowAirborneInfectionForVillagers", false);
     }
 
     @AfterBatch(batchId = AIRBORNE)
     public static void afterAirborne(ServerWorld level) {
+        TestConfig.restore();
+    }
+
+    @BeforeBatch(batchId = AIRBORNE_VILLAGERS)
+    public static void beforeAirborneVillagers(ServerWorld level) {
+        commonSetup(level);
+        TestConfig.set("enableAirborneInfection", true);
+        TestConfig.set("airborneMaxChance", 100);
+        TestConfig.set("allowAirborneInfectionForVillagers", true);
+    }
+
+    @AfterBatch(batchId = AIRBORNE_VILLAGERS)
+    public static void afterAirborneVillagers(ServerWorld level) {
         TestConfig.restore();
     }
 
@@ -108,16 +123,17 @@ public class ContagionGameTests {
      * but in survival mode. The player is not ticked by the server (that happens via the connection), so the test ticks it.
      */
     private static ServerPlayerEntity survivalPlayer(TestContext helper, double x, double z) {
+        return testPlayer(helper, x, z, GameMode.SURVIVAL);
+    }
+
+    private static ServerPlayerEntity testPlayer(TestContext helper, double x, double z, GameMode gameType) {
         ServerWorld level = helper.getWorld();
         GameProfile profile = new GameProfile(UUID.randomUUID(), "test-player");
-        ServerPlayerEntity player = new ServerPlayerEntity(level.getServer(), level, profile, SyncedClientOptions.createDefault()) {
-            @Override public boolean isSpectator() { return false; }
-            @Override public boolean isCreative() { return false; }
-        };
+        ServerPlayerEntity player = new ServerPlayerEntity(level.getServer(), level, profile, SyncedClientOptions.createDefault());
         ClientConnection connection = new ClientConnection(NetworkSide.SERVERBOUND);
         new EmbeddedChannel(connection); // fires channelActive, which sets the connection's channel
         level.getServer().getPlayerManager().onPlayerConnect(connection, player, ConnectedClientData.createDefault(profile, false));
-        player.changeGameMode(GameMode.SURVIVAL); // the GameTest level is creative, new players would be too
+        player.changeGameMode(gameType);
         clearSpawnProtection(player);
         // Server players are ticked through their network connection, which is not registered here.
         helper.runAtEveryTick(() -> {
@@ -359,6 +375,58 @@ public class ContagionGameTests {
             check(player.hasStatusEffect(ContagionEffects.INFECTION), "player next to an infectious zombie not infected");
             player.discard();
             zombie.discard();
+        });
+    }
+
+    /** An infectious zombie that stays put. */
+    private static ZombieEntity infectiousZombie(TestContext helper, double x, double z) {
+        ZombieEntity zombie = spawnStill(helper, EntityType.ZOMBIE, x, z);
+        zombie.addStatusEffect(new StatusEffectInstance(ContagionEffects.INFECTIOUS, 1000));
+        return zombie;
+    }
+
+    // ISSUE-001: allowAirborneInfectionForVillagers must also stop villagers from catching it ("transmit and receive")
+    @GameTest(templateName = TEMPLATE, batchId = AIRBORNE, tickLimit = 400)
+    public static void villagerNotInfectedThroughTheAirWhenDisabled(TestContext helper) {
+        ZombieEntity zombie = infectiousZombie(helper, 3.5, 2.5);
+        VillagerEntity villager = spawnStill(helper, EntityType.VILLAGER, 3.0, 2.5);
+        helper.runAtTick(320, () -> { // at least 3 airborne checks
+            check(!villager.hasStatusEffect(ContagionEffects.INFECTION), "villager infected through the air although disabled");
+            villager.discard();
+            zombie.discard();
+            helper.complete();
+        });
+    }
+
+    @GameTest(templateName = TEMPLATE, batchId = AIRBORNE_VILLAGERS, tickLimit = 350)
+    public static void villagerInfectedThroughTheAirWhenEnabled(TestContext helper) {
+        ZombieEntity zombie = infectiousZombie(helper, 3.5, 2.5);
+        VillagerEntity villager = spawnStill(helper, EntityType.VILLAGER, 3.0, 2.5);
+        helper.addInstantFinalTask(() -> {
+            check(villager.hasStatusEffect(ContagionEffects.INFECTION), "villager next to an infectious zombie not infected");
+            villager.discard();
+            zombie.discard();
+        });
+    }
+
+    // ISSUE-002: players in creative or spectator mode must not catch the infection through the air
+    @GameTest(templateName = TEMPLATE, batchId = AIRBORNE, tickLimit = 400)
+    public static void creativePlayerNotInfectedThroughTheAir(TestContext helper) {
+        airborneIgnoresPlayer(helper, GameMode.CREATIVE);
+    }
+
+    @GameTest(templateName = TEMPLATE, batchId = AIRBORNE, tickLimit = 400)
+    public static void spectatorNotInfectedThroughTheAir(TestContext helper) {
+        airborneIgnoresPlayer(helper, GameMode.SPECTATOR);
+    }
+
+    private static void airborneIgnoresPlayer(TestContext helper, GameMode gameType) {
+        ZombieEntity zombie = infectiousZombie(helper, 3.5, 2.5);
+        ServerPlayerEntity player = testPlayer(helper, 3.0, 2.5, gameType);
+        helper.runAtTick(320, () -> {
+            check(!player.hasStatusEffect(ContagionEffects.INFECTION), gameType + " player infected through the air");
+            zombie.discard();
+            finish(helper, player);
         });
     }
 

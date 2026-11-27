@@ -87,6 +87,11 @@ public class AerosolTransmissionEvent {
             }
         }
 
+        // The villager option covers both directions: villagers neither spread nor catch it through the air.
+        if (!MainConfig.isAllowAirborneInfectionForVillagers()) {
+            return;
+        }
+
         java.util.List<VillagerEntity> nearbyVillagers = serverLevel.getEntitiesByClass(
                 VillagerEntity.class,
                 source.getBoundingBox().expand(maxRadius),
