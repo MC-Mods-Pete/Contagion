@@ -5,7 +5,6 @@ import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectCategory;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.text.Text;
-import net.petemc.contagion.casts.InfectedEntity;
 
 public class ContagionImmunityEffect extends StatusEffect {
     public ContagionImmunityEffect(StatusEffectCategory statusEffectCategory, int color) {
@@ -21,9 +20,6 @@ public class ContagionImmunityEffect extends StatusEffect {
                 pLivingEntity.removeStatusEffect(ContagionEffects.INFECTIOUS);
                 pLivingEntity.removeStatusEffect(StatusEffects.WEAKNESS);
                 pLivingEntity.removeStatusEffect(StatusEffects.SLOWNESS);
-                if (pLivingEntity instanceof InfectedEntity infectedPlayer) {
-                    infectedPlayer.contagion_setInfectious(false); // Revoke infectious flag on immunity cure.
-                }
                 pLivingEntity.sendMessage(Text.translatable("effect.contagion.cured_msg"));
             }
         }

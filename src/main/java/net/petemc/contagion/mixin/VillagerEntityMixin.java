@@ -22,8 +22,6 @@ public abstract class VillagerEntityMixin implements InfectedEntity {
     private long contagion_infectionCooldown = 0L;
     @Unique
     private long contagion_initialInfectionDuration = 0L;
-    @Unique
-    private boolean contagion_infectious = false;
 
     /** Override: sets whether the villager is infected. */
     @Override public void contagion_setInfection(boolean infectedValue) { this.contagion_isInfected = infectedValue; }
@@ -55,11 +53,7 @@ public abstract class VillagerEntityMixin implements InfectedEntity {
     /** Override: returns the initial infection duration set when infection began. */
     @Override public long contagion_getInitialInfectionDuration() { return this.contagion_initialInfectionDuration; }
 
-    /** Override: sets whether the villager can transmit the infection to others. */
-    @Override public void contagion_setInfectious(boolean infectiousValue) { this.contagion_infectious = infectiousValue; }
 
-    /** Override: returns true if the villager is currently a valid infection spreader. */
-    @Override public boolean contagion_isInfectious() { return this.contagion_infectious; }
 
     
     // --- NBT Persistence (mirrors PlayerEntityMixin pattern) ---
@@ -74,7 +68,6 @@ public abstract class VillagerEntityMixin implements InfectedEntity {
             this.contagion_infectionTicks = t.getLong("contagion_infection_ticks");
             this.contagion_infectionCooldown = t.getLong("contagion_infection_cooldown");
             this.contagion_initialInfectionDuration = t.getLong("contagion_initial_infection_duration");
-            this.contagion_infectious = t.getBoolean("contagion_is_infectious");
         }
     }
 
@@ -87,7 +80,6 @@ public abstract class VillagerEntityMixin implements InfectedEntity {
         t.putLong("contagion_infection_ticks", this.contagion_infectionTicks);
         t.putLong("contagion_infection_cooldown", this.contagion_infectionCooldown);
         t.putLong("contagion_initial_infection_duration", this.contagion_initialInfectionDuration);
-        t.putBoolean("contagion_is_infectious", this.contagion_infectious);
         nbt.put("contagion_villager_data", t);
     }
 }
