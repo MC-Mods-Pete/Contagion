@@ -38,13 +38,34 @@ repositories {
 	}
 }
 
+// GameTests live in their own source set (own mod "contagion-gametest"), so they are not part of the released jar.
+// They are only loaded by the gameTestServer run (mcgradle runGameTestServer).
+sourceSets {
+	gametest {
+		compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+		runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
+	}
+}
+
 loom {
 	mods {
 		"contagion" {
 			sourceSet sourceSets.main
 		}
+		"contagion-gametest" {
+			sourceSet sourceSets.gametest
+		}
 	}
-
+	runs {
+		gameTestServer {
+			server()
+			name "Game Test Server"
+			vmArg "-Dfabric-api.gametest"
+			vmArg "-Dfabric-api.gametest.report-file=${project.layout.buildDirectory.get()}/gametest/junit.xml"
+			runDir "build/gametest"
+			source sourceSets.gametest
+		}
+	}
 }
 
 dependencies {
