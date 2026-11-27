@@ -30,6 +30,7 @@ import net.minecraft.world.GameMode;
 import net.petemc.contagion.Contagion;
 import net.petemc.contagion.casts.InfectedEntity;
 import net.petemc.contagion.effect.ContagionEffects;
+import net.petemc.contagion.infection.InfectionHelper;
 
 import java.lang.reflect.Field;
 import java.util.UUID;
@@ -42,6 +43,7 @@ public class ContagionGameTests {
     private static final String TEMPLATE = "contagion:platform";
     private static final String CORE = "contagion_core";
     private static final String OPTIONS = "contagion_options";
+    private static final String AIRBORNE = "contagion_airborne";
 
     // ---------------------------------------------------------------- batch setup
 
@@ -56,6 +58,9 @@ public class ContagionGameTests {
         TestConfig.set("milkCuresInfection", false);
         TestConfig.set("goldenAppleCuresInfection", false);
         TestConfig.set("allowPlayersToInfectPlayers", false);
+        TestConfig.set("allowPlayersToInfectVillagers", false);
+        TestConfig.set("allowZombiesToInfectVillagers", false);
+        TestConfig.set("enableAirborneInfection", false);
     }
 
     @BeforeBatch(batchId = CORE)
@@ -74,10 +79,24 @@ public class ContagionGameTests {
         TestConfig.set("milkCuresInfection", true);
         TestConfig.set("goldenAppleCuresInfection", true);
         TestConfig.set("allowPlayersToInfectPlayers", true);
+        TestConfig.set("allowPlayersToInfectVillagers", true);
+        TestConfig.set("allowZombiesToInfectVillagers", true);
     }
 
     @AfterBatch(batchId = OPTIONS)
     public static void afterOptions(ServerWorld level) {
+        TestConfig.restore();
+    }
+
+    @BeforeBatch(batchId = AIRBORNE)
+    public static void beforeAirborne(ServerWorld level) {
+        commonSetup(level);
+        TestConfig.set("enableAirborneInfection", true);
+        TestConfig.set("airborneMaxChance", 100);
+    }
+
+    @AfterBatch(batchId = AIRBORNE)
+    public static void afterAirborne(ServerWorld level) {
         TestConfig.restore();
     }
 
@@ -303,5 +322,56 @@ public class ContagionGameTests {
             check(target.hasStatusEffect(ContagionEffects.INFECTION), "attacked player not infected");
             finish(helper, attacker, target);
         });
+    }
+
+    @GameTest(templateName = TEMPLATE, batchId = OPTIONS)
+    public static void zombieInfectsVillagerWhenEnabled(TestContext helper) {
+        VillagerEntity villager = spawnStill(helper, EntityType.VILLAGER, 2.5, 2.5);
+        ZombieEntity zombie = spawnStill(helper, EntityType.ZOMBIE, 3.5, 2.5);
+        check(zombie.tryAttack(villager), "zombie hit did not land");
+        helper.waitAndRun(2, () -> {
+            check(villager.hasStatusEffect(ContagionEffects.INFECTION), "villager not infected after zombie hit");
+            villager.discard();
+            helper.complete();
+        });
+    }
+
+    @GameTest(templateName = TEMPLATE, batchId = OPTIONS)
+    public static void infectedPlayerInfectsVillagerWhenEnabled(TestContext helper) {
+        ServerPlayerEntity attacker = survivalPlayer(helper, 2.5, 2.5);
+        VillagerEntity villager = spawnStill(helper, EntityType.VILLAGER, 3.5, 2.5);
+        attacker.addStatusEffect(new StatusEffectInstance(ContagionEffects.INFECTION, 400));
+        helper.waitAndRun(2, () -> {
+            attacker.attack(villager);
+            check(villager.hasStatusEffect(ContagionEffects.INFECTION), "attacked villager not infected");
+            villager.discard();
+            finish(helper, attacker);
+        });
+    }
+
+    @GameTest(templateName = TEMPLATE, batchId = AIRBORNE, tickLimit = 350)
+    public static void infectiousZombieInfectsNearbyPlayerThroughTheAir(TestContext helper) {
+        ZombieEntity zombie = spawnStill(helper, EntityType.ZOMBIE, 3.5, 2.5);
+        zombie.addStatusEffect(new StatusEffectInstance(ContagionEffects.INFECTIOUS, 1000));
+        // half a block away: 97.5 % chance per check (every 100 ticks), so 3 checks fail with p < 0.0001
+        ServerPlayerEntity player = survivalPlayer(helper, 3.0, 2.5);
+        helper.addInstantFinalTask(() -> {
+            check(player.hasStatusEffect(ContagionEffects.INFECTION), "player next to an infectious zombie not infected");
+            player.discard();
+            zombie.discard();
+        });
+    }
+
+    // ---------------------------------------------------------------- infection chance
+
+    @GameTest(templateName = TEMPLATE, batchId = CORE)
+    public static void protectionFormula(TestContext helper) {
+        // protection = 100 - base, + 3 per armor point if enabled, at most 100 - minimum
+        check(InfectionHelper.protection(80, 10, true, 0) == 20, "no armor");
+        check(InfectionHelper.protection(80, 10, true, 20) == 80, "full diamond (20 armor points)");
+        check(InfectionHelper.protection(80, 10, true, 30) == 90, "capped by the minimum chance");
+        check(InfectionHelper.protection(80, 10, false, 20) == 20, "armor ignored when disabled");
+        check(InfectionHelper.protection(100, 10, true, 0) == 0, "base 100 % means no protection");
+        helper.complete();
     }
 }

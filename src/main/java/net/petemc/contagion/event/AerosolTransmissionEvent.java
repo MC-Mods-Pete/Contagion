@@ -6,14 +6,12 @@ import net.minecraft.entity.mob.ZombieEntity;
 import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.petemc.contagion.infection.InfectionHelper;
 import net.petemc.contagion.Contagion;
 import net.petemc.contagion.casts.InfectedEntity;
 import net.petemc.contagion.config.MainConfig;
 import net.petemc.contagion.effect.ContagionEffects;
 import net.petemc.contagion.util.ModCompatibility;
-import net.petemc.contagion.effect.ContagionInfectionEffect;
 
 public class AerosolTransmissionEvent {
 
@@ -30,7 +28,7 @@ public class AerosolTransmissionEvent {
 
         if ((tickCount + entityId) % TICK_INTERVAL != 0) return;
 
-        if (!(source instanceof InfectedEntity || source instanceof ZombieEntity || ModCompatibility.isMobHasMutantsAndZombiesZombieId(source))) {
+        if (!(source instanceof InfectedEntity || source instanceof ZombieEntity || ModCompatibility.isCompatZombie(source))) {
             return;
         }
 
@@ -122,35 +120,20 @@ public class AerosolTransmissionEvent {
         }
     }
 
+    /** Apply the Infection effect to a target Player (immunity and aerosol protection are checked by the caller). */
     private static void applyInfectionToPlayer(PlayerEntity target, LivingEntity source) {
-        if (target.hasStatusEffect(ContagionEffects.INFECTION)) return;
-
-        int duration = MainConfig.getInfectionDuration() * 20;
-        target.addStatusEffect(new StatusEffectInstance(ContagionEffects.INFECTION, duration, 0));
-        debugLog("Added INFECTION effect (duration: {}) to player '{}'", duration, target.getName().getString());
-
-        ContagionInfectionEffect.resetValues(target);
-        target.sendMessage(Text.translatable("effect.contagion.infected_msg").formatted(Formatting.RED));
-        if (target instanceof InfectedEntity infectedPlayer) {
-            infectedPlayer.contagion_setInitialInfectionDuration(duration);
+        if (InfectionHelper.infectPlayer(target)) {
+            debugLog("Added INFECTION effect (duration: {}) to player '{}'", MainConfig.getInfectionDuration() * 20, target.getName().getString());
         }
     }
 
+    /** Apply the Infection effect to a target Villager. */
     private static void applyInfectionToVillager(VillagerEntity target, LivingEntity source) {
-        int duration = MainConfig.getInfectionDuration() * 20;
-
-        if (!target.getWorld().isClient()) {
-            target.addStatusEffect(new StatusEffectInstance(ContagionEffects.INFECTION, duration, 0));
+        if (InfectionHelper.infectVillager(target)) {
             debugLog("Added INFECTION effect (duration: {}) to villager at pos={}/{}",
-                    duration,
+                    MainConfig.getInfectionDuration() * 20,
                     String.format("%.2f", target.getX()),
                     String.format("%.2f", target.getY()));
-        }
-
-        if (target instanceof InfectedEntity infectedVillager) {
-            infectedVillager.contagion_setInfection(true);
-            infectedVillager.contagion_setInfectionTicks(duration);
-            infectedVillager.contagion_setInitialInfectionDuration(duration);
         }
     }
 
