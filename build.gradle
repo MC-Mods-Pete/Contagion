@@ -68,6 +68,17 @@ loom {
 	}
 }
 
+// Workaround: since 2026-11-27 Mojang's 26.2 version metadata lists org.lwjgl:lwjgl only with classifiers, so Loom
+// (1.15.5, also 1.19.6) thinks 26.2 uses an old LWJGL and resolves org.lwjgl only from Maven Central, where the Mojang
+// build of lwjgl-freetype does not exist ("Could not find org.lwjgl:lwjgl-freetype:3.4.1-mojang-2.15.0.3").
+// Use the plain 3.4.1 from Maven Central instead. Only affects compiling and the dev runs, the mod jar contains no
+// Minecraft libraries. Remove once Loom handles the new metadata.
+configurations.configureEach {
+	resolutionStrategy.dependencySubstitution {
+		substitute module('org.lwjgl:lwjgl-freetype:3.4.1-mojang-2.15.0.3') using module('org.lwjgl:lwjgl-freetype:3.4.1')
+	}
+}
+
 dependencies {
 	// To change the versions see the gradle.properties file
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
