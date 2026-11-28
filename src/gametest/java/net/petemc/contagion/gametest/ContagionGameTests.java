@@ -33,6 +33,8 @@ import net.minecraft.world.entity.monster.ZombieVillager;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.item.Item;
+import net.minecraft.core.NonNullList;
+import net.petemc.contagion.item.ContagionCreativeModeTabs;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
@@ -494,6 +496,23 @@ public class ContagionGameTests {
         check(PotionUtils.getPotion(cure) == ContagionPotions.CURE_POTION.get(), "awkward potion + gold streaked flesh does not brew the cure potion");
         ItemStack longCure = BrewingRecipeRegistry.getOutput(cure, new ItemStack(Items.REDSTONE));
         check(PotionUtils.getPotion(longCure) == ContagionPotions.LONG_CURE_POTION.get(), "cure potion + redstone does not brew the long cure potion");
+        helper.succeed();
+    }
+
+    /** Like the other versions: the three flesh items, then cure and long cure potion (normal, lingering, splash). */
+    @GameTest(template = TEMPLATE, batch = CORE)
+    public static void creativeTabShowsFleshAndCurePotions(GameTestHelper helper) {
+        NonNullList<ItemStack> items = NonNullList.create();
+        ContagionCreativeModeTabs.CONTAGION_CREATIVE_MODE_TAB.fillItemList(items);
+        check(items.size() == 9, "expected 9 items in the creative tab, found " + items.size() + ": " + items);
+        check(items.get(0).is(ContagionItems.CONTAGIOUS_FLESH.get()) && items.get(1).is(ContagionItems.HEAT_TREATED_FLESH.get())
+                && items.get(2).is(ContagionItems.GOLD_STREAKED_FLESH.get()), "flesh items missing or in the wrong order: " + items);
+        Item[] potionItems = {Items.POTION, Items.LINGERING_POTION, Items.SPLASH_POTION};
+        for (int i = 0; i < 6; i++) {
+            ItemStack stack = items.get(3 + i);
+            Potion expected = i < 3 ? ContagionPotions.CURE_POTION.get() : ContagionPotions.LONG_CURE_POTION.get();
+            check(stack.is(potionItems[i % 3]) && PotionUtils.getPotion(stack) == expected, "wrong potion at " + (3 + i) + ": " + stack);
+        }
         helper.succeed();
     }
 
