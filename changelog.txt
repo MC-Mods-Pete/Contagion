@@ -1,0 +1,26 @@
+Contagion Changelog
+===================
+
+2.3.0-NeoForge-mc1.21
+---------------------
+New
+ - Config screen in the mod list (Mods > Contagion > Config) with names and descriptions for all options.
+ - New effect "Aerosol Protection": protects against the airborne infection (currently only obtainable via /effect give).
+ - Compatibility with Mutants and Zombies: its zombies can infect you and can spawn as spreaders like vanilla zombies (option mutantsZombiesModCompat, on by default).
+ - Brazilian Portuguese translation (thanks to Noobitsx).
+Fixes
+ - Eating Contagious Flesh infects you again.
+ - The airborne infection no longer reaches villagers when allowAirborneInfectionForVillagers is off, and no longer infects players in creative or spectator mode.
+ - Infected players only spread the infection with hits that land, not with PvP turned off or against players in creative mode.
+ - Infectious villagers no longer flee from themselves.
+ - Villagers that turn into zombie villagers from the infection keep their profession, level and trades, so curing them brings the old trades back.
+ - Dying from the infection always shows the infection death message.
+ - After a totem saved you from the infection, a later death no longer counts as a death by infection (e.g. for Zombified Player).
+ - The Resistance effect no longer keeps you alive when the infection runs out.
+ - A totem that saves you from the infection now also ends the infection.
+ - Players in creative or spectator mode no longer die from the infection or lose health from it.
+ - Eating Contagious Flesh while already infected no longer shows a wrong remaining infection time.
+ - Zombies of other mods that are based on the vanilla zombie no longer roll for the infection twice per hit.
+ - A shorter immunity duration in the config now also applies to the cure potions without a restart.
+ - The protection HUD no longer keeps the values of the last server (it stays hidden on servers without Contagion) and updates after a config change.
+ - The protection HUD can now also be moved left and up (negative deltaX and deltaY).
