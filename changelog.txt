@@ -1,0 +1,23 @@
+Contagion Changelog
+===================
+
+2.3.0-Fabric-mc26.2
+-------------------
+New
+ - New effect "Aerosol Protection": protects against the airborne infection (currently only obtainable via /effect give).
+ - Compatibility with Mutants and Zombies: its zombies can infect you and can spawn as spreaders like vanilla zombies (option mutantsZombiesModCompat, on by default).
+ - Brazilian Portuguese translation (thanks to Noobitsx).
+Fixes
+ - The airborne infection no longer reaches villagers when allowAirborneInfectionForVillagers is off, and no longer infects players in creative or spectator mode.
+ - Infected players only spread the infection with hits that land, not with PvP turned off or against players in creative mode.
+ - Infectious villagers no longer flee from themselves.
+ - Villagers that turn into zombie villagers from the infection keep their profession, level and trades, so curing them brings the old trades back.
+ - Dying from the infection always shows the infection death message.
+ - After a totem saved you from the infection, a later death no longer counts as a death by infection (e.g. for Zombified Player).
+ - The Resistance effect no longer keeps you alive when the infection runs out.
+ - A totem that saves you from the infection now also ends the infection.
+ - Players in creative or spectator mode no longer die from the infection or lose health from it.
+ - Eating Contagious Flesh while already infected no longer shows a wrong remaining infection time.
+ - Zombies of other mods that are based on the vanilla zombie no longer roll for the infection twice per hit.
+ - Changing the immunity or infection duration in Mod Menu now applies to the cure potions and to Contagious Flesh right away, without a restart.
+ - The protection HUD no longer keeps the values of the last server (it stays hidden on servers without Contagion) and updates after a config change.
