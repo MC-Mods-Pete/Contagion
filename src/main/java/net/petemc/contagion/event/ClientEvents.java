@@ -6,7 +6,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.RenderHudEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.petemc.contagion.Contagion;
 import net.petemc.contagion.client.ProtectionHudOverlay;
@@ -17,7 +17,7 @@ import org.jetbrains.annotations.NotNull;
 @EventBusSubscriber(value = Dist.CLIENT, modid = Contagion.MOD_ID)
 public class ClientEvents {
     @SubscribeEvent
-    public static void registerGuiOverlays(RenderGuiEvent.Pre event) {
+    public static void registerGuiOverlays(RenderHudEvent.Pre event) {
         ProtectionHudOverlay.HUD_INSTANCE.render(event.getGuiGraphics());
     }
 

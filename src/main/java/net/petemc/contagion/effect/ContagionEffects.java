@@ -1,7 +1,7 @@
 package net.petemc.contagion.effect;
 
 import net.minecraft.core.Holder;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.neoforged.bus.api.IEventBus;
@@ -10,7 +10,7 @@ import net.petemc.contagion.Contagion;
 
 public class ContagionEffects {
     public static final DeferredRegister<MobEffect> MOB_EFFECTS =
-            DeferredRegister.create(BuiltInRegistries.MOB_EFFECT, Contagion.MOD_ID);
+            DeferredRegister.create(Registries.MOB_EFFECT, Contagion.MOD_ID);
 
     public static final Holder<MobEffect> INFECTION = MOB_EFFECTS.register("infection",
             () -> new ContagionInfectionEffect(MobEffectCategory.HARMFUL, 5592405));
