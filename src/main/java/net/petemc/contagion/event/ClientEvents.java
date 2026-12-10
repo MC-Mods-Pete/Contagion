@@ -18,7 +18,7 @@ import org.jetbrains.annotations.NotNull;
 public class ClientEvents {
     @SubscribeEvent
     public static void registerGuiOverlays(RenderGuiEvent.Pre event) {
-        ProtectionHudOverlay.HUD_INSTANCE.render(event.getGuiGraphics(), event.getPartialTick());
+        ProtectionHudOverlay.HUD_INSTANCE.render(event.getGuiGraphics());
     }
 
     @SubscribeEvent

@@ -1,9 +1,8 @@
 package net.petemc.contagion.client;
 
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.GameType;
 import net.petemc.contagion.config.MainConfig;
@@ -33,7 +32,7 @@ public class ProtectionHudOverlay {
         HUD_INSTANCE = new ProtectionHudOverlay();
     }
 
-    public void render(@NotNull GuiGraphicsExtractor guiGraphics, @NotNull DeltaTracker deltaTracker) {
+    public void render(@NotNull GuiGraphicsExtractor guiGraphics) {
         Minecraft mc = Minecraft.getInstance();
         int screenWidth = mc.getWindow().getGuiScaledWidth();
         int screenHeight = mc.getWindow().getGuiScaledHeight();
@@ -50,7 +49,7 @@ public class ProtectionHudOverlay {
         if ((MainConfig.isDisplayCurrentInfectionProtection()) && (receivedBaseInfectionChance != -1) && (mc.gameMode != null)) {
             if (mc.gameMode.getPlayerMode() == GameType.SURVIVAL || mc.gameMode.getPlayerMode() == GameType.CREATIVE) {
                 // Image
-                guiGraphics.blit(RenderPipelines.GUI_TEXTURED, texture, (screenWidth / 2) - 170 + MainConfig.getDeltaX(), screenHeight - 19 + MainConfig.getDeltaY(), 0, 0, 16, 16 , 16, 16);
+                guiGraphics.blit(GuiPipeline.TEXTURED, texture, (screenWidth / 2) - 170 + MainConfig.getDeltaX(), screenHeight - 19 + MainConfig.getDeltaY(), 0, 0, 16, 16 , 16, 16);
                 // Text
                 var pose = guiGraphics.pose();
                 pose.pushMatrix();

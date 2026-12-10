@@ -7,7 +7,6 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -49,7 +48,7 @@ public class AddItemModifier extends LootModifier {
         double baseChance = MainConfig.getContagiousFleshDropChance();
         double lootingBonus = MainConfig.getContagiousFleshLootingBonus();
         int lootingLevel = Math.max(0, getLootingLevel(context));
-        double finalChance = Mth.clamp(baseChance + (lootingBonus * lootingLevel), 0.0, 1.0);
+        double finalChance = Math.clamp(baseChance + (lootingBonus * lootingLevel), 0.0, 1.0);
 
         if (context.getRandom().nextDouble() >= finalChance) {
             return generatedLoot;
