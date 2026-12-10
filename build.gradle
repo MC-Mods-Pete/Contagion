@@ -82,7 +82,8 @@ dependencies {
 		exclude(group: "net.fabricmc.fabric-api")
 	}
 	include "me.shedaniel.cloth:cloth-config-fabric:${project.cloth_config_version}"
-	implementation "curse.maven:undeadnights-1166914:${project.undeadnights_version}"
+	// Undead Nights is not available for Minecraft 26.4 yet: compile against the 26.3 file, do not load it in dev runs
+	compileOnly "curse.maven:undeadnights-1166914:${project.undeadnights_version}"
 }
 
 processResources {

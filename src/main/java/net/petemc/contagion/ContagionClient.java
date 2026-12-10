@@ -7,8 +7,8 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionResult;
@@ -70,8 +70,8 @@ public class ContagionClient implements ClientModInitializer {
             return InteractionResult.PASS;
         });
 
-        HudElementRegistry.addLast(contagionHudElement, (context, tCounter) -> {
-            context.blit(RenderPipelines.GUI_TEXTURED, hudArmorTexture, (context.guiWidth() / 2) - 170 + MainConfig.getDeltaX(), context.guiHeight() - 19 + MainConfig.getDeltaY(), 0f, 0f, 16, 16, 16, 16);
+        HudElementRegistry.addLast(contagionHudElement, context -> {
+            context.blit(GuiPipeline.TEXTURED, hudArmorTexture, (context.guiWidth() / 2) - 170 + MainConfig.getDeltaX(), context.guiHeight() - 19 + MainConfig.getDeltaY(), 0f, 0f, 16, 16, 16, 16);
             context.text(Minecraft.getInstance().font, infectionProtection + "%", (context.guiWidth() / 2) + 18 - 170 + MainConfig.getDeltaX(), context.guiHeight() - 14 + MainConfig.getDeltaY(), hudTextColor, true);
         });
 
