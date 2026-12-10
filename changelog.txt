@@ -1,6 +1,11 @@
 Contagion Changelog
 ===================
 
+2.3.0-Fabric-mc26.4
+-------------------
+New
+ - Now available for Minecraft 26.4, with the same features as 2.3.0 for 26.3.
+
 2.3.0-Fabric-mc26.3
 -------------------
 New
