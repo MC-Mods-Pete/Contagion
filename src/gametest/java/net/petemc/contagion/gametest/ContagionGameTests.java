@@ -60,6 +60,7 @@ import net.petemc.contagion.potion.ContagionPotions;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.UUID;
@@ -486,13 +487,49 @@ public class ContagionGameTests {
 
     @GameTest(environment = ENV + CORE, structure = STRUCTURE, maxTicks = 100)
     public void curePotionCanBeBrewed(GameTestHelper helper) {
-        // brewing recipes are data driven since 26.1 (recipe type minecraft:brewing)
+        // brewing recipes are data driven since 26.3 (recipe type minecraft:brewing)
         ItemStack awkward = PotionContents.createItemStack(Items.POTION, Potions.AWKWARD);
         ItemStack cure = brew(helper, awkward, new ItemStack(ContagionItems.GOLD_STREAKED_FLESH));
         check(potionOf(cure).is(ContagionPotions.CURE_POTION), "awkward potion + gold streaked flesh does not brew the cure potion");
         ItemStack longCure = brew(helper, cure, new ItemStack(Items.REDSTONE));
         check(potionOf(longCure).is(ContagionPotions.LONG_CURE_POTION), "cure potion + redstone does not brew the long cure potion");
         helper.succeed();
+    }
+
+    /** Since 26.3 every container needs its own brewing recipe, nothing is derived from the plain potion. */
+    @GameTest(environment = ENV + CORE, structure = STRUCTURE, maxTicks = 100)
+    public void splashAndLingeringCurePotionsCanBeBrewed(GameTestHelper helper) {
+        ItemStack flesh = new ItemStack(ContagionItems.GOLD_STREAKED_FLESH);
+        ItemStack redstone = new ItemStack(Items.REDSTONE);
+        ItemStack gunpowder = new ItemStack(Items.GUNPOWDER);
+        ItemStack dragonBreath = new ItemStack(Items.DRAGON_BREATH);
+        for (Item container : new Item[]{Items.SPLASH_POTION, Items.LINGERING_POTION}) {
+            ItemStack cure = brew(helper, PotionContents.createItemStack(container, Potions.AWKWARD), flesh);
+            checkBrewed(cure, container, ContagionPotions.CURE_POTION, "awkward " + container + " + gold streaked flesh");
+            checkBrewed(brew(helper, cure, redstone), container, ContagionPotions.LONG_CURE_POTION, "cure " + container + " + redstone");
+        }
+        for (Holder<Potion> potion : List.of(ContagionPotions.CURE_POTION, ContagionPotions.LONG_CURE_POTION)) {
+            ItemStack splash = brew(helper, PotionContents.createItemStack(Items.POTION, potion), gunpowder);
+            checkBrewed(splash, Items.SPLASH_POTION, potion, potion.getRegisteredName() + " + gunpowder");
+            checkBrewed(brew(helper, splash, dragonBreath), Items.LINGERING_POTION, potion, "splash " + potion.getRegisteredName() + " + dragon breath");
+        }
+        helper.succeed();
+    }
+
+    /** The brewing recipes must only accept their own input potion (JSON key "potions", not "potion"). */
+    @GameTest(environment = ENV + CORE, structure = STRUCTURE, maxTicks = 100)
+    public void curePotionRecipesOnlyAcceptTheirInputPotion(GameTestHelper helper) {
+        ItemStack water = PotionContents.createItemStack(Items.POTION, Potions.WATER);
+        check(brew(helper, water, new ItemStack(ContagionItems.GOLD_STREAKED_FLESH)).isEmpty(), "water bottle + gold streaked flesh brews something");
+        ItemStack swiftness = PotionContents.createItemStack(Items.POTION, Potions.SWIFTNESS);
+        checkBrewed(brew(helper, swiftness, new ItemStack(Items.REDSTONE)), Items.POTION, Potions.LONG_SWIFTNESS, "swiftness potion + redstone");
+        helper.succeed();
+    }
+
+    private static void checkBrewed(ItemStack result, Item container, Holder<Potion> potion, String what) {
+        check(result.is(container) && potionOf(result).is(potion),
+                what + " brews " + result + " " + potionOf(result).potion().map(Holder::getRegisteredName).orElse("-")
+                        + " instead of " + container + " " + potion.getRegisteredName());
     }
 
     private static ItemStack brew(GameTestHelper helper, ItemStack potion, ItemStack reagent) {
