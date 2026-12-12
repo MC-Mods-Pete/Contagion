@@ -1,6 +1,12 @@
 Contagion Changelog
 ===================
 
+2.3.2-Fabric-mc26.4
+-------------------
+Fixes
+ - Splash and lingering Cure Potions and Long Cure Potions can be brewed again: Awkward Splash or Lingering Potion + Gold Streaked Flesh, Redstone for the long version, Gunpowder turns a Cure Potion into a splash potion and Dragon's Breath turns a splash potion into a lingering potion.
+ - Only an Awkward Potion brews a Cure Potion and only a Cure Potion brews a Long Cure Potion. Before, any potion did, which could get in the way of vanilla recipes with Redstone.
+
 2.3.0-Fabric-mc26.4
 -------------------
 New
