@@ -1,0 +1,28 @@
+Contagion Changelog
+===================
+
+2.3.0-Fabric-mc1.21.11
+----------------------
+New
+ - Infectious phase: in the later part of the infection you become infectious yourself.
+ - Optional: infected players can infect other players and villagers (allowPlayersToInfectPlayers, allowPlayersToInfectVillagers).
+ - Villagers can be infected by zombies (optional, allowZombiesToInfectVillagers), flee from infectious entities and turn into zombie villagers when they die from the infection. They keep their profession, level and trades.
+ - Optional airborne infection: infectious players, villagers and zombies can infect others nearby (enableAirborneInfection).
+ - Optional: zombies can spawn as infectious spreaders, iron golems can attack infected entities, weakness and slowness can last for the whole infection.
+ - New optional cures: golden apple and enchanted golden apple. The drop chance of Contagious Flesh can be set in the config.
+ - Contagious Flesh can be cooked on a campfire.
+ - New effect "Aerosol Protection": protects against the airborne infection (currently only obtainable via /effect give).
+ - Compatibility with Mutants and Zombies: its zombies can infect you and can spawn as spreaders like vanilla zombies (option mutantsZombiesModCompat, on by default).
+ - Brazilian Portuguese translation (thanks to Noobitsx).
+Fixes
+ - Dying from the infection always shows the infection death message.
+ - The Resistance effect no longer keeps you alive when the infection runs out.
+ - A totem that saves you from the infection now also ends the infection.
+ - Players in creative or spectator mode no longer die from the infection.
+ - Eating Contagious Flesh while already infected no longer shows a wrong remaining infection time.
+ - /effect give contagion:infection now uses the given duration.
+ - Changing the immunity or infection duration in Mod Menu now applies to the cure potions and to Contagious Flesh right away, without a restart.
+ - The protection HUD no longer keeps the values of the last server (it stays hidden on servers without Contagion) and updates after a config change.
+Changes
+ - Many new options in the config (contagion.json5).
+ - The cure potions now also remove Weakness and Slowness.
