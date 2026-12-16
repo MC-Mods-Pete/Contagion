@@ -1,0 +1,4 @@
+{
+  "type": "contagion:batch",
+  "batch": "contagion_config_save"
+}
