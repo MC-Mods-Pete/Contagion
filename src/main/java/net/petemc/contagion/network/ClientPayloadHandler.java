@@ -14,7 +14,6 @@ public class ClientPayloadHandler {
         ProtectionHudOverlay.receivedBaseInfectionChance = data.baseInfectionChance();
         ProtectionHudOverlay.receivedMinimumInfectionChance = data.minimumInfectionChance();
         ProtectionHudOverlay.receivedArmorLowersInfectionChance = data.armorLowersInfectionChance();
-        Contagion.LOGGER.info("Received: {}", data.baseInfectionChance());
     }
 
     @EventBusSubscriber(modid = Contagion.MOD_ID)

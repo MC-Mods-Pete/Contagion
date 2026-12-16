@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import org.jetbrains.annotations.NotNull;
 
@@ -15,13 +16,16 @@ public class ContagionImmunityEffect extends MobEffect {
 
     @Override
     public boolean applyEffectTick(@NotNull ServerLevel level, @NotNull LivingEntity pLivingEntity, int pAmplifier) {
-        if (!level.isClientSide()) {
-            if (pLivingEntity instanceof ServerPlayer pPlayerEntity) {
-                if (pPlayerEntity.hasEffect(ContagionEffects.INFECTION)) {
-                    pPlayerEntity.removeEffect(ContagionEffects.INFECTION);
-                    ContagionInfectionEffect.resetValues(pPlayerEntity);
-                    pPlayerEntity.sendSystemMessage(Component.translatable("effect.contagion.cured_msg"));
-                }
+        if (!pLivingEntity.level().isClientSide()) {
+            if (pLivingEntity.hasEffect(ContagionEffects.INFECTION) || pLivingEntity.hasEffect(ContagionEffects.INFECTIOUS)) {
+                    pLivingEntity.removeEffect(ContagionEffects.INFECTION);
+                    ContagionInfectionEffect.resetValues(pLivingEntity);
+                    pLivingEntity.removeEffect(ContagionEffects.INFECTIOUS);
+                    pLivingEntity.removeEffect(MobEffects.WEAKNESS);
+                    pLivingEntity.removeEffect(MobEffects.SLOWNESS);
+                    if (pLivingEntity instanceof ServerPlayer serverPlayer) {
+                        serverPlayer.sendSystemMessage(Component.translatable("effect.contagion.cured_msg"));
+                    }
             }
         }
         return super.applyEffectTick(level, pLivingEntity, pAmplifier);

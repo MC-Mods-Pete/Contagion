@@ -4,8 +4,14 @@
 	"package": "net.petemc.contagion.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"mixins": [
+		"InfectedPlayerAttackMixin",
+		"IronGolemEntityMixin",
+		"MobEffectInstanceAccessor",
+		"MobMixin",
 		"MilkBucketMixin",
 		"PlayerEntityMixin",
+        "VillagerEntityMixin",
+		"VillagerHostilesSensorMixin",
 		"ZoglinEntityMixin",
 		"ZombieEntityMixin"
 	],
