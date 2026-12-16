@@ -1,0 +1,30 @@
+Contagion Changelog
+===================
+
+2.3.0-NeoForge-mc1.21.11
+------------------------
+New
+ - Infectious phase: in the later part of the infection you become infectious yourself.
+ - Optional: infected players can infect other players and villagers (allowPlayersToInfectPlayers, allowPlayersToInfectVillagers).
+ - Villagers can be infected by zombies (optional, allowZombiesToInfectVillagers), flee from infectious entities and turn into zombie villagers when they die from the infection. They keep their profession, level and trades.
+ - Optional airborne infection: infectious players, villagers and zombies can infect others nearby (enableAirborneInfection).
+ - Optional: zombies can spawn as infectious spreaders, iron golems can attack infected entities, weakness and slowness can last for the whole infection.
+ - New optional cures: golden apple and enchanted golden apple. The drop chance of Contagious Flesh can be set in the config.
+ - Contagious Flesh can be cooked on a campfire.
+ - New effect "Aerosol Protection": protects against the airborne infection (currently only obtainable via /effect give).
+ - Compatibility with Mutants and Zombies: its zombies can infect you and can spawn as spreaders like vanilla zombies (option mutantsZombiesModCompat, on by default).
+ - Config screen in the mod list (Mods > Contagion > Config) with names and descriptions for all options.
+ - Brazilian Portuguese translation (thanks to Noobitsx).
+Fixes
+ - Eating Contagious Flesh infects you again.
+ - Dying from the infection always shows the infection death message.
+ - The Resistance effect no longer keeps you alive when the infection runs out.
+ - A totem that saves you from the infection now also ends the infection.
+ - Players in creative or spectator mode no longer die from the infection.
+ - /effect give contagion:infection now uses the given duration.
+ - A shorter immunity duration in the config now also applies to the cure potions without a restart.
+ - The protection HUD no longer keeps the values of the last server (it stays hidden on servers without Contagion) and updates after a config change.
+ - The protection HUD can now also be moved left and up (negative deltaX and deltaY).
+Changes
+ - Many new options in the server config (contagion-server.toml).
+ - The cure potions now also remove Weakness and Slowness.
